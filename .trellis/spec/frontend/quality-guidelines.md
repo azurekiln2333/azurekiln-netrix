@@ -11,8 +11,8 @@
 
 - `ToolRunner = Future<ToolResult> Function(Map<String, String> values)`
 - `NetworkService` owns `resolveHost`, `tcpProbe`, `checkPort`, `scanPorts`,
-  `dnsOverHttps`, `publicIp`, `localInterfaces`, `httpRequest`, and
-  `webSocketProbe`.
+  `dnsOverHttps`, `dnsPropagation`, `rdapLookup`, `inspectTls`, `publicIp`,
+  `localInterfaces`, `httpRequest`, and `webSocketProbe`.
 - Pure services expose functions such as `calculateSubnet`, `formatJson`,
   `decodeJwt`, and codec/digest functions that throw `ToolException` on bad
   input.
@@ -21,12 +21,17 @@
 
 - Every tool has a unique stable id, category, fields, and runner in
   `kTools`.
+- The current registry contains 31 tools; update the registry test whenever a
+  tool is intentionally added or removed.
 - Runner input is a string map keyed by `ToolField.id`; required fields are
   rejected before the runner is called.
 - Results contain a title, optional summary, rows, bounded panels, and `ok`.
 - Network limits are part of the contract: port scans max at 256 ports with
   batches of 12, HTTP body/request body limits are 256 KB/1 MB, and network
   calls have explicit timeouts.
+- Address planners cap generated CIDR output at 256 entries. RDAP responses
+  are capped at 512 KB. TLS inspection accepts an invalid certificate only to
+  read its metadata and must state that it did not establish trust.
 - TCP reachability is labelled as TCP, DNS records use Cloudflare DoH, and
   public IP uses ipify; these are diagnostic conveniences, not authority.
 
@@ -52,7 +57,7 @@
 
 - Pure tests assert port parsing, IPv4/CIDR edge cases, codecs, digest, JSON,
   and JWT header/payload fields.
-- Registry tests assert 17 unique ids and request-header parsing behavior.
+- Registry tests assert 31 unique ids and request-header parsing behavior.
 - Widget tests assert Material 3 home rendering, search filtering, scrolling to
   a filtered card, and navigation into a tool page.
 - Run `flutter analyze` and `flutter test` before each implementation commit.

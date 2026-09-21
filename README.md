@@ -5,12 +5,16 @@ Netrix 是一个基于 Flutter 和 Material 3 的跨平台网络工具箱。它�
 
 ## 简体中文
 
-### 功能
+### 功能（31 项）
 
-- 诊断：主机 TCP 连通性、单端口检测、受限端口批量探测。
-- DNS 与地址：系统主机解析、DNS-over-HTTPS 记录查询、IPv4/CIDR 子网计算、
-  公网 IP、本机网卡。
-- Web：HTTP 请求、WebSocket 测试、URL 解析。
+- 诊断：TCP 连通性、单端口检测、受限端口探测、RDAP 注册信息、HTTP 状态码、
+  常用端口参考。
+- 地址规划：IPv4/CIDR 子网计算、子网拆分、IP 范围转 CIDR、CIDR 聚合、通配符
+  掩码、IPv4 进制转换、IPv4/IPv6 查看、MAC 地址规范化、公网 IP、本机网卡。
+- DNS：系统主机解析、DNS-over-HTTPS 记录查询、Cloudflare/Google/AdGuard
+  多解析器对比。
+- Web 与协议：HTTP 请求、请求头分析、cURL 命令生成、WebSocket 测试、URL 解析、
+  TLS 证书查看。
 - 文本与安全辅助：JSON、Base64、URL、Hex、MD5/SHA 摘要、JWT 本地解码。
 
 ### 运行与测试
@@ -31,9 +35,9 @@ flutter test
 
 ## 繁體中文
 
-Netrix 是以 Flutter 與 Material 3 建立的跨平台網路工具箱，提供可搜尋的
-診斷、DNS、IP/CIDR、HTTP、WebSocket、本機網路、JSON、Base64、URL、Hex、摘要
-與 JWT 檢視工具。
+Netrix 是以 Flutter 與 Material 3 建立的跨平台網路工具箱，提供 31 項可搜尋的
+診斷、DNS 多解析器、IP/CIDR 規劃、RDAP、TLS、HTTP、WebSocket、本機網路、JSON、
+Base64、URL、Hex、摘要與 JWT 檢視工具。
 
 請使用以下指令執行與驗證：
 
@@ -45,16 +49,20 @@ flutter test
 ```
 
 主機連通性是 TCP 連線測試，不是 ICMP Ping；批次連接埠探測限制為每次 256
-個連接埠。DNS 記錄透過 Cloudflare DNS-over-HTTPS，公網 IP 透過 ipify。請只
+個連接埠。DNS 記錄透過 Cloudflare、Google、AdGuard DNS-over-HTTPS，RDAP 與
+TLS 檢查也會連接遠端服務，公網 IP 透過 ipify。請只
 對獲得授權的目標進行診斷，並避免輸入敏感資訊。
 
 ## English
 
 Netrix is a Flutter Material 3 network toolbox with a searchable responsive UI.
-It provides TCP reachability and bounded port checks, hostname and
-DNS-over-HTTPS lookups, IPv4/CIDR calculations, public IP and local interface
-inspection, HTTP and WebSocket probes, URL parsing, JSON formatting, Base64,
-URL and Hex codecs, common digests, and local JWT decoding.
+It provides 31 tools: TCP reachability and bounded port checks, hostname and
+multi-resolver DNS-over-HTTPS lookups, IPv4/CIDR planning and aggregation,
+IPv4/IPv6 inspection, MAC normalization, RDAP registration lookup, TLS
+certificate inspection, public IP and local interface inspection, HTTP,
+headers, cURL and WebSocket probes, URL parsing, offline HTTP status and port
+references, JSON formatting, Base64, URL and Hex codecs, common digests, and
+local JWT decoding.
 
 Run and verify it with:
 
@@ -66,9 +74,11 @@ flutter test
 ```
 
 The reachability tool uses TCP rather than privileged ICMP. Batch port probing
-is capped at 256 ports with bounded concurrency. DNS-over-HTTPS uses Cloudflare
-and public IP detection uses ipify. Use diagnostic features only on systems you
-are authorized to test, and do not enter credentials or other sensitive data.
+is capped at 256 ports with bounded concurrency. DNS propagation comparison
+uses Cloudflare, Google, and AdGuard; RDAP and TLS inspection also make
+external requests, and public IP detection uses ipify. Use diagnostic features
+only on systems you are authorized to test, and do not enter credentials or
+other sensitive data.
 
 ## License
 
