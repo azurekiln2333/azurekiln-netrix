@@ -73,6 +73,16 @@ flutter analyze
 flutter test
 ```
 
+Flutter OHOS tooling currently expects the platform project at `./ohos`, while
+the actual DevEco project is intentionally named `./netrix_ohos`. Use the local
+wrapper for OHOS commands; it creates a temporary compatibility link and
+removes it after Flutter exits:
+
+```powershell
+.\tool\ohos_flutter.ps1 build hap --debug
+.\tool\ohos_flutter.ps1 run -d ohos
+```
+
 The reachability tool uses TCP rather than privileged ICMP. Batch port probing
 is capped at 256 ports with bounded concurrency. DNS propagation comparison
 uses Cloudflare, Google, and AdGuard; RDAP and TLS inspection also make

@@ -33,6 +33,10 @@ migrate_working_dir/
 /build/
 /coverage/
 
+# Flutter OHOS tooling still resolves the platform project as ./ohos.
+# The real project lives in ./netrix_ohos; the compatibility junction is local.
+/ohos
+
 # Symbolication related
 app.*.symbols
 
