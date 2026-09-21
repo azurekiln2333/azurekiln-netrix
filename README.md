@@ -1,17 +1,75 @@
-# netrix
+# Netrix
 
-A new Flutter project.
+Netrix 是一个基于 Flutter 和 Material 3 的跨平台网络工具箱。它把常见
+的网络诊断、地址计算、Web 请求和文本编解码集中在一个可搜索的工具面板中。
 
-## Getting Started
+## 简体中文
 
-This project is a starting point for a Flutter application.
+### 功能
 
-A few resources to get you started if this is your first Flutter project:
+- 诊断：主机 TCP 连通性、单端口检测、受限端口批量探测。
+- DNS 与地址：系统主机解析、DNS-over-HTTPS 记录查询、IPv4/CIDR 子网计算、
+  公网 IP、本机网卡。
+- Web：HTTP 请求、WebSocket 测试、URL 解析。
+- 文本与安全辅助：JSON、Base64、URL、Hex、MD5/SHA 摘要、JWT 本地解码。
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+### 运行与测试
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+```powershell
+flutter pub get
+flutter run
+flutter analyze
+flutter test
+```
+
+### 边界与隐私
+
+“主机连通性”使用 TCP 连接，不等同于需要系统权限的 ICMP Ping。端口探测
+单次最多 256 个端口，并限制并发。HTTP、DNS-over-HTTPS 和公网 IP 工具会访问
+远程服务：Cloudflare DNS-over-HTTPS 用于 DNS 记录，ipify 用于公网 IP。不要在
+公共网络或未授权目标上进行探测，也不要在工具输入中放入敏感凭据。
+
+## 繁體中文
+
+Netrix 是以 Flutter 與 Material 3 建立的跨平台網路工具箱，提供可搜尋的
+診斷、DNS、IP/CIDR、HTTP、WebSocket、本機網路、JSON、Base64、URL、Hex、摘要
+與 JWT 檢視工具。
+
+請使用以下指令執行與驗證：
+
+```powershell
+flutter pub get
+flutter run
+flutter analyze
+flutter test
+```
+
+主機連通性是 TCP 連線測試，不是 ICMP Ping；批次連接埠探測限制為每次 256
+個連接埠。DNS 記錄透過 Cloudflare DNS-over-HTTPS，公網 IP 透過 ipify。請只
+對獲得授權的目標進行診斷，並避免輸入敏感資訊。
+
+## English
+
+Netrix is a Flutter Material 3 network toolbox with a searchable responsive UI.
+It provides TCP reachability and bounded port checks, hostname and
+DNS-over-HTTPS lookups, IPv4/CIDR calculations, public IP and local interface
+inspection, HTTP and WebSocket probes, URL parsing, JSON formatting, Base64,
+URL and Hex codecs, common digests, and local JWT decoding.
+
+Run and verify it with:
+
+```powershell
+flutter pub get
+flutter run
+flutter analyze
+flutter test
+```
+
+The reachability tool uses TCP rather than privileged ICMP. Batch port probing
+is capped at 256 ports with bounded concurrency. DNS-over-HTTPS uses Cloudflare
+and public IP detection uses ipify. Use diagnostic features only on systems you
+are authorized to test, and do not enter credentials or other sensitive data.
+
+## License
+
+This repository does not currently declare a separate license.
