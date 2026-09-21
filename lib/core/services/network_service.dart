@@ -195,6 +195,8 @@ class NetworkService {
       throw ToolException('DNS 查询超时');
     } on FormatException {
       throw ToolException('DNS 响应不是有效 JSON');
+    } on SocketException catch (error) {
+      throw ToolException('DNS 查询失败：${error.message}');
     } finally {
       client.close();
     }
@@ -218,6 +220,8 @@ class NetworkService {
       throw ToolException('公网 IP 查询超时');
     } on FormatException {
       throw ToolException('公网 IP 响应不是有效 JSON');
+    } on SocketException catch (error) {
+      throw ToolException('公网 IP 查询失败：${error.message}');
     } finally {
       client.close();
     }
@@ -314,18 +318,21 @@ class NetworkService {
     if (uri == null || !<String>{'ws', 'wss'}.contains(uri.scheme)) {
       throw ToolException('WebSocket URL 必须以 ws:// 或 wss:// 开头');
     }
-    final WebSocketChannel channel;
+    WebSocketChannel? channel;
     try {
-      channel = WebSocketChannel.connect(uri);
-      await channel.ready.timeout(const Duration(seconds: 8));
-      if (message.isNotEmpty) channel.sink.add(message);
+      final WebSocketChannel connected = WebSocketChannel.connect(uri);
+      channel = connected;
+      await connected.ready.timeout(const Duration(seconds: 8));
+      if (message.isNotEmpty) connected.sink.add(message);
       final Object? response =
-          await channel.stream.first.timeout(const Duration(seconds: 8));
+          await connected.stream.first.timeout(const Duration(seconds: 8));
       return response?.toString() ?? '(空消息)';
     } on TimeoutException {
       throw ToolException('WebSocket 连接或等待响应超时');
     } on Object catch (error) {
       throw ToolException('WebSocket 连接失败：$error');
+    } finally {
+      await channel?.sink.close();
     }
   }
 }
