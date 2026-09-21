@@ -193,7 +193,11 @@ List<int> parsePortList(String raw, {int limit = 256}) {
       if (parts.length != 2) throw ToolException('无法解析端口段：$chunk');
       final int? start = int.tryParse(parts[0]);
       final int? end = int.tryParse(parts[1]);
-      if (start == null || end == null || start < 1 || end > 65535 || start > end) {
+      if (start == null ||
+          end == null ||
+          start < 1 ||
+          end > 65535 ||
+          start > end) {
         throw ToolException('端口段超出范围：$chunk');
       }
       for (int port = start; port <= end; port++) {

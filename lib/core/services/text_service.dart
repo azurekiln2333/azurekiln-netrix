@@ -45,7 +45,8 @@ String hexEncodeText(String raw) {
 }
 
 String hexDecodeText(String raw) {
-  final String value = requireValue(raw, field: 'Hex').replaceAll(RegExp(r'\s+'), '');
+  final String value =
+      requireValue(raw, field: 'Hex').replaceAll(RegExp(r'\s+'), '');
   if (value.length.isOdd || !RegExp(r'^[0-9a-fA-F]+$').hasMatch(value)) {
     throw ToolException('Hex 内容必须是偶数位十六进制字符');
   }
@@ -79,7 +80,10 @@ String digestText(String raw, String algorithm) {
 }
 
 class JwtDecodeResult {
-  const JwtDecodeResult({required this.header, required this.payload, required this.hasSignature});
+  const JwtDecodeResult(
+      {required this.header,
+      required this.payload,
+      required this.hasSignature});
 
   final Map<String, dynamic> header;
   final Object? payload;
@@ -88,7 +92,8 @@ class JwtDecodeResult {
 
 JwtDecodeResult decodeJwt(String raw) {
   final List<String> parts = requireValue(raw, field: 'JWT').split('.');
-  if (parts.length != 3) throw ToolException('JWT 必须包含 header、payload、signature 三段');
+  if (parts.length != 3)
+    throw ToolException('JWT 必须包含 header、payload、signature 三段');
   Object decodePart(String value, String label) {
     try {
       final Uint8List bytes = base64Url.decode(base64Url.normalize(value));

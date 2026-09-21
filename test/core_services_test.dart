@@ -9,7 +9,8 @@ void main() {
     test('normalizes a host with a URL and port', () {
       expect(hostFromInput('https://example.com:8443/path'), 'example.com');
       expect(requirePort('', fallback: 443), 443);
-      expect(parsePortList('80, 443, 8000-8002'), <int>[80, 443, 8000, 8001, 8002]);
+      expect(parsePortList('80, 443, 8000-8002'),
+          <int>[80, 443, 8000, 8001, 8002]);
     });
 
     test('rejects an oversized port list', () {
@@ -48,7 +49,8 @@ void main() {
     });
 
     test('formats JSON and creates a stable digest', () {
-      expect(formatJson('{"name":"netrix","enabled":true}'), contains('"name": "netrix"'));
+      expect(formatJson('{"name":"netrix","enabled":true}'),
+          contains('"name": "netrix"'));
       expect(
         digestText('hello', 'sha256'),
         '2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824',
@@ -56,8 +58,7 @@ void main() {
     });
 
     test('decodes JWT header and payload without verifying signature', () {
-      const String token =
-          'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.'
+      const String token = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.'
           'eyJzdWIiOiIxMjMiLCJyb2xlIjoidmlld2VyIn0.signature';
       final JwtDecodeResult result = decodeJwt(token);
       expect(result.header['alg'], 'HS256');
