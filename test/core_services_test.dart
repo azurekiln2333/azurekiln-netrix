@@ -38,6 +38,26 @@ void main() {
       expect(subnet.firstHost, '10.0.0.8');
       expect(subnet.lastHost, '10.0.0.9');
     });
+
+    test('splits and aggregates aligned CIDR blocks', () {
+      expect(splitSubnet('10.0.0.0/16', 24), hasLength(256));
+      expect(
+        aggregateCidrs('10.0.0.0/25 10.0.0.128/25'),
+        <String>['10.0.0.0/24'],
+      );
+      expect(
+        rangeToCidrs('192.168.1.10', '192.168.1.15'),
+        <String>['192.168.1.10/31', '192.168.1.12/30'],
+      );
+    });
+
+    test('formats masks, IPv4 representations, IPv6, and MAC addresses', () {
+      expect(wildcardMaskForPrefix(24), '0.0.0.255');
+      expect(ipv4Binary('192.168.1.1'), '11000000101010000000000100000001');
+      expect(ipv4Hex('192.168.1.1'), 'c0a80101');
+      expect(inspectIpAddress('2001:db8::1').type, 'IPv6');
+      expect(normalizeMac('0011.2233.4455'), '00:11:22:33:44:55');
+    });
   });
 
   group('text services', () {

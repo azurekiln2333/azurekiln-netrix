@@ -67,6 +67,58 @@ class LocalInterfaceInfo {
   final List<String> addresses;
 }
 
+class DnsResolverResult {
+  const DnsResolverResult({
+    required this.resolver,
+    required this.records,
+    this.error,
+  });
+
+  final String resolver;
+  final List<String> records;
+  final String? error;
+}
+
+class RdapResult {
+  const RdapResult({
+    required this.target,
+    required this.kind,
+    required this.name,
+    required this.handle,
+    required this.status,
+    required this.events,
+    required this.body,
+  });
+
+  final String target;
+  final String kind;
+  final String? name;
+  final String? handle;
+  final List<String> status;
+  final List<String> events;
+  final String body;
+}
+
+class TlsInfo {
+  const TlsInfo({
+    required this.host,
+    required this.port,
+    required this.subject,
+    required this.issuer,
+    required this.validFrom,
+    required this.validTo,
+    required this.derLength,
+  });
+
+  final String host;
+  final int port;
+  final String subject;
+  final String issuer;
+  final DateTime? validFrom;
+  final DateTime? validTo;
+  final int derLength;
+}
+
 /// Network operations with bounded timeouts and user-facing failures.
 class NetworkService {
   const NetworkService();
@@ -224,6 +276,152 @@ class NetworkService {
       throw ToolException('公网 IP 查询失败：${error.message}');
     } finally {
       client.close();
+    }
+  }
+
+  Future<List<DnsResolverResult>> dnsPropagation({
+    required String rawName,
+    required String type,
+  }) async {
+    final String name = requireHost(rawName, field: '域名');
+    final String recordType = type.toUpperCase();
+    const Map<String, String> resolvers = <String, String>{
+      'Cloudflare': 'cloudflare-dns.com',
+      'Google': 'dns.google',
+      'AdGuard': 'dns.adguard-dns.com',
+    };
+    final http.Client client = http.Client();
+    try {
+      return await Future.wait(
+        resolvers.entries.map(
+          (MapEntry<String, String> entry) => _queryResolver(
+            client,
+            label: entry.key,
+            host: entry.value,
+            name: name,
+            type: recordType,
+          ),
+        ),
+      );
+    } finally {
+      client.close();
+    }
+  }
+
+  Future<DnsResolverResult> _queryResolver(
+    http.Client client, {
+    required String label,
+    required String host,
+    required String name,
+    required String type,
+  }) async {
+    try {
+      final Uri uri = Uri.https(host, '/dns-query', <String, String>{
+        'name': name,
+        'type': type,
+      });
+      final http.Response response = await client.get(uri, headers: <String, String>{
+        'accept': 'application/dns-json',
+      }).timeout(const Duration(seconds: 8));
+      if (response.statusCode != 200) {
+        return DnsResolverResult(
+          resolver: label,
+          records: const <String>[],
+          error: 'HTTP ${response.statusCode}',
+        );
+      }
+      if (response.body.length > 256 * 1024) {
+        return DnsResolverResult(resolver: label, records: const <String>[], error: '响应过大');
+      }
+      final Object? decoded = jsonDecode(response.body);
+      final List<String> records = <String>[];
+      if (decoded is Map<String, dynamic> && decoded['Answer'] is List<Object?>) {
+        for (final Object? item in decoded['Answer'] as List<Object?>) {
+          if (item is Map<String, dynamic> && item['data'] is String) {
+            records.add(item['data'] as String);
+          }
+        }
+      }
+      return DnsResolverResult(resolver: label, records: records);
+    } on TimeoutException {
+      return DnsResolverResult(resolver: label, records: const <String>[], error: '查询超时');
+    } on Object catch (error) {
+      return DnsResolverResult(resolver: label, records: const <String>[], error: error.toString());
+    }
+  }
+
+  Future<RdapResult> rdapLookup(String rawTarget) async {
+    final String target = requireValue(rawTarget, field: 'IP 或域名');
+    final InternetAddress? ip = InternetAddress.tryParse(target);
+    final String kind = ip == null ? 'domain' : 'ip';
+    final Uri uri = Uri.https('rdap.org', '/$kind/${Uri.encodeComponent(target)}');
+    final http.Client client = http.Client();
+    try {
+      final http.Response response = await client.get(uri).timeout(const Duration(seconds: 12));
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw ToolException('RDAP 服务返回 HTTP ${response.statusCode}');
+      }
+      if (response.body.length > 512 * 1024) throw ToolException('RDAP 响应过大');
+      final Object? decoded = jsonDecode(response.body);
+      if (decoded is! Map<String, dynamic>) throw ToolException('RDAP 响应格式无效');
+      final List<String> status = decoded['status'] is List<Object?>
+          ? (decoded['status'] as List<Object?>).whereType<String>().toList()
+          : <String>[];
+      final List<String> events = <String>[];
+      if (decoded['events'] is List<Object?>) {
+        for (final Object? item in decoded['events'] as List<Object?>) {
+          if (item is Map<String, dynamic>) {
+            events.add('${item['eventAction'] ?? 'event'}: ${item['eventDate'] ?? '-'}');
+          }
+        }
+      }
+      return RdapResult(
+        target: target,
+        kind: kind,
+        name: decoded['name'] as String?,
+        handle: decoded['handle'] as String?,
+        status: status,
+        events: events,
+        body: const JsonEncoder.withIndent('  ').convert(decoded),
+      );
+    } on TimeoutException {
+      throw ToolException('RDAP 查询超时');
+    } on FormatException {
+      throw ToolException('RDAP 响应不是有效 JSON');
+    } on SocketException catch (error) {
+      throw ToolException('RDAP 查询失败：${error.message}');
+    } finally {
+      client.close();
+    }
+  }
+
+  Future<TlsInfo> inspectTls({required String rawHost, required int port}) async {
+    final String host = hostFromInput(rawHost);
+    SecureSocket? socket;
+    try {
+      socket = await SecureSocket.connect(
+        host,
+        port,
+        timeout: const Duration(seconds: 8),
+        onBadCertificate: (_) => true,
+      );
+      final X509Certificate? certificate = socket.peerCertificate;
+      if (certificate == null) throw ToolException('服务器没有返回 TLS 证书');
+      return TlsInfo(
+        host: host,
+        port: port,
+        subject: certificate.subject,
+        issuer: certificate.issuer,
+        validFrom: certificate.startValidity,
+        validTo: certificate.endValidity,
+        derLength: certificate.der.length,
+      );
+    } on TimeoutException {
+      throw ToolException('TLS 连接超时');
+    } on SocketException catch (error) {
+      throw ToolException('TLS 连接失败：${error.message}');
+    } finally {
+      await socket?.close();
     }
   }
 

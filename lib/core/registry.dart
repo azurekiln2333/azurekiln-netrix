@@ -288,6 +288,165 @@ final List<ToolDefinition> kTools = <ToolDefinition>[
     ],
     run: _runJwt,
   ),
+  ToolDefinition(
+    id: 'subnet-splitter',
+    title: '子网拆分规划',
+    titleEn: 'Subnet Splitter',
+    description: '把一个 IPv4 CIDR 按新前缀拆成等大小子网，最多生成 256 段。',
+    category: ToolCategory.address,
+    icon: Icons.call_split_outlined,
+    fields: <ToolField>[
+      ToolField(id: 'cidr', label: '父网段', initialValue: '10.0.0.0/16'),
+      ToolField(id: 'prefix', label: '新前缀', initialValue: '24', keyboardType: TextInputType.number),
+    ],
+    run: _runSubnetSplitter,
+  ),
+  ToolDefinition(
+    id: 'range-to-cidr',
+    title: 'IP 范围转 CIDR',
+    titleEn: 'Range to CIDR',
+    description: '把起止 IPv4 地址转换为不重叠的最小 CIDR 列表。',
+    category: ToolCategory.address,
+    icon: Icons.swap_calls_outlined,
+    fields: <ToolField>[
+      ToolField(id: 'start', label: '起始地址', initialValue: '192.168.1.10'),
+      ToolField(id: 'end', label: '结束地址', initialValue: '192.168.1.31'),
+    ],
+    run: _runRangeToCidr,
+  ),
+  ToolDefinition(
+    id: 'cidr-aggregate',
+    title: 'CIDR 聚合',
+    titleEn: 'CIDR Aggregator',
+    description: '合并输入中连续且对齐的相邻网段，减少路由条目数量。',
+    category: ToolCategory.address,
+    icon: Icons.merge_type_outlined,
+    fields: <ToolField>[
+      ToolField(id: 'cidrs', label: 'CIDR 列表', type: ToolFieldType.multiline, initialValue: '10.0.0.0/25\n10.0.0.128/25'),
+    ],
+    run: _runCidrAggregate,
+  ),
+  ToolDefinition(
+    id: 'ip-converter',
+    title: 'IPv4 进制转换',
+    titleEn: 'IPv4 Converter',
+    description: '查看 IPv4 的十进制整数、二进制和十六进制表示。',
+    category: ToolCategory.address,
+    icon: Icons.calculate_outlined,
+    fields: <ToolField>[ToolField(id: 'ip', label: 'IPv4 地址', initialValue: '192.168.1.1')],
+    run: _runIpConverter,
+  ),
+  ToolDefinition(
+    id: 'wildcard-mask',
+    title: '通配符掩码',
+    titleEn: 'Wildcard Mask',
+    description: '根据 CIDR 前缀计算 ACL/OSPF 常用的反掩码。',
+    category: ToolCategory.address,
+    icon: Icons.filter_alt_outlined,
+    fields: <ToolField>[ToolField(id: 'prefix', label: '前缀长度', initialValue: '24', keyboardType: TextInputType.number)],
+    run: _runWildcardMask,
+  ),
+  ToolDefinition(
+    id: 'ip-inspector',
+    title: 'IPv4 / IPv6 查看',
+    titleEn: 'IP Inspector',
+    description: '识别地址族、规范化地址并查看原始字节。',
+    category: ToolCategory.address,
+    icon: Icons.account_tree_outlined,
+    fields: <ToolField>[ToolField(id: 'ip', label: 'IP 地址', initialValue: '2001:db8::1')],
+    run: _runIpInspector,
+  ),
+  ToolDefinition(
+    id: 'mac-normalizer',
+    title: 'MAC 地址规范化',
+    titleEn: 'MAC Normalizer',
+    description: '统一冒号、短横线、点分格式并校验 MAC 地址。',
+    category: ToolCategory.local,
+    icon: Icons.devices_other_outlined,
+    fields: <ToolField>[ToolField(id: 'mac', label: 'MAC 地址', initialValue: '00-11-22-33-44-55')],
+    run: _runMacNormalizer,
+  ),
+  ToolDefinition(
+    id: 'dns-propagation',
+    title: 'DNS 多解析器对比',
+    titleEn: 'DNS Propagation',
+    description: '同时查询 Cloudflare、Google、AdGuard 并比较不同解析器结果。',
+    category: ToolCategory.dns,
+    icon: Icons.compare_arrows_outlined,
+    fields: <ToolField>[
+      ToolField(id: 'name', label: '域名', initialValue: 'example.com'),
+      ToolField(id: 'type', label: '记录类型', type: ToolFieldType.select, initialValue: 'A', options: <String>['A', 'AAAA', 'CNAME', 'MX', 'NS', 'TXT']),
+    ],
+    run: _runDnsPropagation,
+  ),
+  ToolDefinition(
+    id: 'rdap',
+    title: 'RDAP 注册信息',
+    titleEn: 'RDAP Lookup',
+    description: '查询 IP 或域名的注册机构、状态和事件时间线。',
+    category: ToolCategory.diagnostics,
+    icon: Icons.badge_outlined,
+    fields: <ToolField>[ToolField(id: 'target', label: 'IP 或域名', initialValue: '8.8.8.8')],
+    run: _runRdap,
+  ),
+  ToolDefinition(
+    id: 'tls-inspector',
+    title: 'TLS 证书查看',
+    titleEn: 'TLS Inspector',
+    description: '建立 TLS 连接并查看证书主题、颁发者、有效期和 DER 大小。',
+    category: ToolCategory.web,
+    icon: Icons.verified_user_outlined,
+    fields: <ToolField>[
+      ToolField(id: 'host', label: '主机或 URL', initialValue: 'example.com'),
+      ToolField(id: 'port', label: '端口', initialValue: '443', keyboardType: TextInputType.number),
+    ],
+    run: _runTlsInspector,
+  ),
+  ToolDefinition(
+    id: 'http-status',
+    title: 'HTTP 状态码参考',
+    titleEn: 'HTTP Status Reference',
+    description: '离线查询常见 HTTP 状态码、类别和处理建议。',
+    category: ToolCategory.web,
+    icon: Icons.rule_outlined,
+    fields: <ToolField>[ToolField(id: 'code', label: '状态码', initialValue: '503', keyboardType: TextInputType.number)],
+    run: _runHttpStatus,
+  ),
+  ToolDefinition(
+    id: 'port-reference',
+    title: '常用端口参考',
+    titleEn: 'Port Reference',
+    description: '离线查询常用服务端口、协议和安全建议。',
+    category: ToolCategory.diagnostics,
+    icon: Icons.list_alt_outlined,
+    fields: <ToolField>[ToolField(id: 'port', label: '端口', initialValue: '443', keyboardType: TextInputType.number)],
+    run: _runPortReference,
+  ),
+  ToolDefinition(
+    id: 'headers-parser',
+    title: 'HTTP 请求头分析',
+    titleEn: 'Header Analyzer',
+    description: '解析原始请求头并按字段展示，便于排查代理和 API 问题。',
+    category: ToolCategory.web,
+    icon: Icons.subject_outlined,
+    fields: <ToolField>[ToolField(id: 'headers', label: '请求头', type: ToolFieldType.multiline, initialValue: 'Host: example.com\nAccept: application/json')],
+    run: _runHeadersParser,
+  ),
+  ToolDefinition(
+    id: 'curl-builder',
+    title: 'cURL 命令生成',
+    titleEn: 'cURL Builder',
+    description: '从方法、URL、请求头和请求体生成可复制的 cURL 命令。',
+    category: ToolCategory.web,
+    icon: Icons.terminal_outlined,
+    fields: <ToolField>[
+      ToolField(id: 'method', label: '方法', type: ToolFieldType.select, initialValue: 'GET', options: <String>['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD']),
+      ToolField(id: 'url', label: 'URL', initialValue: 'https://example.com/api'),
+      ToolField(id: 'headers', label: '请求头', type: ToolFieldType.multiline, required: false, initialValue: 'Accept: application/json'),
+      ToolField(id: 'body', label: '请求体', type: ToolFieldType.multiline, required: false),
+    ],
+    run: _runCurlBuilder,
+  ),
 ];
 
 Future<ToolResult> _runReachability(Map<String, String> values) async {
@@ -532,3 +691,278 @@ Future<ToolResult> _runJwt(Map<String, String> values) async {
     ],
   );
 }
+
+Future<ToolResult> _runSubnetSplitter(Map<String, String> values) async {
+  final int? prefix = int.tryParse(values['prefix']?.trim() ?? '');
+  if (prefix == null) throw ToolException('新前缀必须是整数');
+  final List<SubnetInfo> subnets = splitSubnet(values['cidr'] ?? '', prefix);
+  return ToolResult(
+    title: '子网拆分完成',
+    summary: '生成 ${subnets.length} 个 /$prefix 子网',
+    rows: <ResultRow>[
+      ResultRow('首个子网', '${subnets.first.network}/$prefix'),
+      ResultRow('最后子网', '${subnets.last.network}/$prefix'),
+      ResultRow('每段可用主机', '${subnets.first.hostCount}'),
+    ],
+    panels: <ToolPanel>[
+      ToolPanel(
+        title: '子网列表',
+        text: subnets.map((SubnetInfo subnet) => '${subnet.network}/$prefix').join('\n'),
+      ),
+    ],
+  );
+}
+
+Future<ToolResult> _runRangeToCidr(Map<String, String> values) async {
+  final List<String> cidrs = rangeToCidrs(values['start'] ?? '', values['end'] ?? '');
+  return ToolResult(
+    title: '范围转换完成',
+    summary: '生成 ${cidrs.length} 个 CIDR',
+    panels: <ToolPanel>[ToolPanel(title: 'CIDR 列表', text: cidrs.join('\n'))],
+  );
+}
+
+Future<ToolResult> _runCidrAggregate(Map<String, String> values) async {
+  final List<String> cidrs = aggregateCidrs(values['cidrs'] ?? '');
+  return ToolResult(
+    title: 'CIDR 聚合完成',
+    summary: '聚合后 ${cidrs.length} 个网段',
+    panels: <ToolPanel>[ToolPanel(title: '聚合结果', text: cidrs.join('\n'))],
+  );
+}
+
+Future<ToolResult> _runIpConverter(Map<String, String> values) async {
+  final IPv4Address address = IPv4Address.parse(values['ip'] ?? '');
+  return ToolResult(
+    title: 'IPv4 转换完成',
+    rows: <ResultRow>[
+      ResultRow('点分十进制', address.dotted),
+      ResultRow('无符号整数', '${address.value}'),
+      ResultRow('十六进制', '0x${ipv4Hex(address.dotted)}'),
+      ResultRow('二进制', ipv4Binary(address.dotted)),
+    ],
+  );
+}
+
+Future<ToolResult> _runWildcardMask(Map<String, String> values) async {
+  final int? prefix = int.tryParse(values['prefix']?.trim() ?? '');
+  if (prefix == null) throw ToolException('前缀必须是整数');
+  return ToolResult(
+    title: '通配符掩码',
+    rows: <ResultRow>[
+      ResultRow('前缀', '/$prefix'),
+      ResultRow('通配符掩码', wildcardMaskForPrefix(prefix)),
+    ],
+  );
+}
+
+Future<ToolResult> _runIpInspector(Map<String, String> values) async {
+  final IpAddressInfo info = inspectIpAddress(values['ip'] ?? '');
+  return ToolResult(
+    title: '${info.type} 地址',
+    rows: <ResultRow>[
+      ResultRow('规范化地址', info.address),
+      ResultRow('地址族', info.type),
+      ResultRow('字节数', '${info.byteCount}'),
+      ResultRow('原始字节', info.bytes),
+    ],
+  );
+}
+
+Future<ToolResult> _runMacNormalizer(Map<String, String> values) async {
+  final String normalized = normalizeMac(values['mac'] ?? '');
+  final String hex = normalized.replaceAll(':', '');
+  return ToolResult(
+    title: 'MAC 地址有效',
+    rows: <ResultRow>[
+      ResultRow('冒号格式', normalized),
+      ResultRow('短横线格式', normalized.replaceAll(':', '-')),
+      ResultRow('点分格式', '${hex.substring(0, 4)}.${hex.substring(4, 8)}.${hex.substring(8)}'),
+    ],
+  );
+}
+
+Future<ToolResult> _runDnsPropagation(Map<String, String> values) async {
+  final List<DnsResolverResult> results = await _network.dnsPropagation(
+    rawName: values['name'] ?? '',
+    type: values['type'] ?? 'A',
+  );
+  final int successCount = results.where((DnsResolverResult item) => item.error == null).length;
+  return ToolResult(
+    title: 'DNS 解析器对比',
+    summary: '$successCount/${results.length} 个解析器返回结果',
+    rows: results
+        .map((DnsResolverResult item) => ResultRow(
+              item.resolver,
+              item.error ?? (item.records.isEmpty ? '(无记录)' : item.records.join(', ')),
+              mono: false,
+            ))
+        .toList(),
+  );
+}
+
+Future<ToolResult> _runRdap(Map<String, String> values) async {
+  final RdapResult result = await _network.rdapLookup(values['target'] ?? '');
+  return ToolResult(
+    title: 'RDAP 查询完成',
+    rows: <ResultRow>[
+      ResultRow('目标', result.target, mono: false),
+      ResultRow('类型', result.kind),
+      ResultRow('名称', result.name ?? '-'),
+      ResultRow('句柄', result.handle ?? '-'),
+      ResultRow('状态', result.status.isEmpty ? '-' : result.status.join(', '), mono: false),
+      ResultRow('事件', result.events.isEmpty ? '-' : result.events.join('\n'), mono: false),
+    ],
+    panels: <ToolPanel>[ToolPanel(title: 'RDAP JSON', text: result.body)],
+  );
+}
+
+Future<ToolResult> _runTlsInspector(Map<String, String> values) async {
+  final TlsInfo info = await _network.inspectTls(
+    rawHost: values['host'] ?? '',
+    port: requirePort(values['port'] ?? '', fallback: 443),
+  );
+  return ToolResult(
+    title: 'TLS 证书已读取',
+    summary: '此工具为读取证书而接受无效证书，不代表证书可信。',
+    rows: <ResultRow>[
+      ResultRow('主机', '${info.host}:${info.port}'),
+      ResultRow('Subject', info.subject, mono: false),
+      ResultRow('Issuer', info.issuer, mono: false),
+      ResultRow('生效时间', info.validFrom?.toIso8601String() ?? '-'),
+      ResultRow('过期时间', info.validTo?.toIso8601String() ?? '-'),
+      ResultRow('DER 大小', formatBytes(info.derLength)),
+    ],
+  );
+}
+
+Future<ToolResult> _runHttpStatus(Map<String, String> values) async {
+  final int? code = int.tryParse(values['code']?.trim() ?? '');
+  if (code == null || code < 100 || code > 599) {
+    throw ToolException('HTTP 状态码必须是 100-599');
+  }
+  final String description = _httpStatusDescriptions[code] ?? '未收录的状态码';
+  return ToolResult(
+    title: 'HTTP $code',
+    rows: <ResultRow>[
+      ResultRow('类别', '${code ~/ 100}xx'),
+      ResultRow('说明', description, mono: false),
+      ResultRow('处理建议', _httpStatusAdvice(code), mono: false),
+    ],
+  );
+}
+
+Future<ToolResult> _runPortReference(Map<String, String> values) async {
+  final int port = requirePort(values['port'] ?? '');
+  final String? service = _commonPorts[port];
+  return ToolResult(
+    title: service == null ? '端口 $port' : '$port / $service',
+    summary: service == null ? '本地参考表没有收录此端口' : '常见服务参考，不代表目标实际运行该服务。',
+    rows: <ResultRow>[
+      ResultRow('端口', '$port'),
+      ResultRow('常见服务', service ?? '-'),
+      ResultRow('传输', port == 53 ? 'TCP / UDP' : 'TCP'),
+    ],
+  );
+}
+
+Future<ToolResult> _runHeadersParser(Map<String, String> values) async {
+  final Map<String, String> headers = parseHeaders(values['headers'] ?? '');
+  return ToolResult(
+    title: '请求头解析完成',
+    summary: '共 ${headers.length} 个字段',
+    rows: headers.entries
+        .map((MapEntry<String, String> entry) => ResultRow(entry.key, entry.value, mono: false))
+        .toList(),
+  );
+}
+
+Future<ToolResult> _runCurlBuilder(Map<String, String> values) async {
+  final String method = (values['method'] ?? 'GET').toUpperCase();
+  final String url = requireValue(values['url'] ?? '', field: 'URL');
+  final Map<String, String> headers = parseHeaders(values['headers'] ?? '');
+  final List<String> parts = <String>['curl', '-i', '-X', method];
+  for (final MapEntry<String, String> entry in headers.entries) {
+    parts.add('-H');
+    parts.add(_shellQuote('${entry.key}: ${entry.value}'));
+  }
+  final String body = values['body'] ?? '';
+  if (body.isNotEmpty) {
+    parts.add('--data-raw');
+    parts.add(_shellQuote(body));
+  }
+  parts.add(_shellQuote(url));
+  return ToolResult(title: 'cURL 命令已生成', panels: <ToolPanel>[ToolPanel(title: '命令', text: parts.join(' '))]);
+}
+
+String _shellQuote(String value) => "'${value.replaceAll("'", "'\\''")}'";
+
+String _httpStatusAdvice(int code) {
+  if (code >= 500) return '检查上游服务、应用日志、依赖和超时。';
+  if (code >= 400) return '检查请求路径、参数、认证和权限。';
+  if (code >= 300) return '检查 Location、缓存和重定向策略。';
+  if (code >= 200) return '请求通常已成功，继续核对响应体和业务语义。';
+  return '检查协议协商和客户端是否正确处理临时响应。';
+}
+
+const Map<int, String> _httpStatusDescriptions = <int, String>{
+  100: 'Continue',
+  101: 'Switching Protocols',
+  200: 'OK',
+  201: 'Created',
+  202: 'Accepted',
+  204: 'No Content',
+  206: 'Partial Content',
+  301: 'Moved Permanently',
+  302: 'Found',
+  304: 'Not Modified',
+  307: 'Temporary Redirect',
+  308: 'Permanent Redirect',
+  400: 'Bad Request',
+  401: 'Unauthorized',
+  403: 'Forbidden',
+  404: 'Not Found',
+  405: 'Method Not Allowed',
+  408: 'Request Timeout',
+  409: 'Conflict',
+  413: 'Payload Too Large',
+  429: 'Too Many Requests',
+  500: 'Internal Server Error',
+  501: 'Not Implemented',
+  502: 'Bad Gateway',
+  503: 'Service Unavailable',
+  504: 'Gateway Timeout',
+};
+
+const Map<int, String> _commonPorts = <int, String>{
+  20: 'FTP data',
+  21: 'FTP',
+  22: 'SSH',
+  23: 'Telnet',
+  25: 'SMTP',
+  53: 'DNS',
+  67: 'DHCP server',
+  68: 'DHCP client',
+  80: 'HTTP',
+  110: 'POP3',
+  123: 'NTP',
+  143: 'IMAP',
+  161: 'SNMP',
+  389: 'LDAP',
+  443: 'HTTPS',
+  445: 'SMB',
+  514: 'Syslog',
+  587: 'SMTP submission',
+  636: 'LDAPS',
+  853: 'DNS over TLS',
+  993: 'IMAPS',
+  995: 'POP3S',
+  1433: 'Microsoft SQL Server',
+  1883: 'MQTT',
+  3306: 'MySQL',
+  3389: 'RDP',
+  5432: 'PostgreSQL',
+  6379: 'Redis',
+  8080: 'HTTP alternate',
+  8443: 'HTTPS alternate',
+};

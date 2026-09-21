@@ -6,7 +6,7 @@ import 'package:netrix/core/services/network_service.dart';
 void main() {
   test('registers a unique id for every product tool', () {
     final Set<String> ids = kTools.map((tool) => tool.id).toSet();
-    expect(kTools.length, 17);
+    expect(kTools.length, 31);
     expect(ids.length, kTools.length);
     expect(kTools.map((tool) => tool.category).toSet().length,
         greaterThanOrEqualTo(6));
