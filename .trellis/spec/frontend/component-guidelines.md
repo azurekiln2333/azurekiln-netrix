@@ -29,7 +29,9 @@ use `Clipboard` and an `IconButton` tooltip.
 ## Responsive Layout
 
 Pages use `LayoutBuilder` and a constrained content width. Home cards use a
-stable grid extent; tool forms use a max width and horizontal padding that
+stable grid extent; the home grid supports `ToolCardDensity.standard` (176 px)
+and `ToolCardDensity.compact` (124 px) through a Material 3
+`SegmentedButton`. Tool forms use a max width and horizontal padding that
 shrinks on narrow viewports. Text must not be allowed to resize grid tracks.
 
 ## Accessibility
