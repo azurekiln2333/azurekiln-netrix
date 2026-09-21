@@ -3,11 +3,19 @@ import 'package:flutter/material.dart';
 import '../core/models.dart';
 import 'tool_page.dart';
 
+enum ToolCardDensity { standard, compact }
+
 class HomePage extends StatefulWidget {
-  const HomePage({super.key, required this.tools, required this.themeMode});
+  const HomePage({
+    super.key,
+    required this.tools,
+    required this.themeMode,
+    this.cardDensity,
+  });
 
   final List<ToolDefinition> tools;
   final ValueNotifier<ThemeMode> themeMode;
+  final ValueNotifier<ToolCardDensity>? cardDensity;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -15,11 +23,16 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   final TextEditingController _searchController = TextEditingController();
+  late final ValueNotifier<ToolCardDensity> _cardDensity;
+  late final bool _ownsCardDensity;
   ToolCategory? _category;
 
   @override
   void initState() {
     super.initState();
+    _ownsCardDensity = widget.cardDensity == null;
+    _cardDensity = widget.cardDensity ??
+        ValueNotifier<ToolCardDensity>(ToolCardDensity.standard);
     _searchController.addListener(_refresh);
   }
 
@@ -28,6 +41,7 @@ class _HomePageState extends State<HomePage> {
     _searchController
       ..removeListener(_refresh)
       ..dispose();
+    if (_ownsCardDensity) _cardDensity.dispose();
     super.dispose();
   }
 
@@ -51,6 +65,15 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
+    return ValueListenableBuilder<ToolCardDensity>(
+      valueListenable: _cardDensity,
+      builder: (BuildContext context, ToolCardDensity density, Widget? child) {
+        return _buildPage(context, density);
+      },
+    );
+  }
+
+  Widget _buildPage(BuildContext context, ToolCardDensity density) {
     final ThemeData theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
@@ -120,6 +143,31 @@ class _HomePageState extends State<HomePage> {
                             ],
                           ),
                         ),
+                        const SizedBox(height: 12),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: SegmentedButton<ToolCardDensity>(
+                            segments: const <ButtonSegment<ToolCardDensity>>[
+                              ButtonSegment<ToolCardDensity>(
+                                value: ToolCardDensity.standard,
+                                icon: Icon(Icons.view_agenda_outlined),
+                                label: Text('标准'),
+                              ),
+                              ButtonSegment<ToolCardDensity>(
+                                value: ToolCardDensity.compact,
+                                icon: Icon(Icons.view_compact_outlined),
+                                label: Text('紧凑'),
+                              ),
+                            ],
+                            selected: <ToolCardDensity>{density},
+                            showSelectedIcon: false,
+                            onSelectionChanged: (Set<ToolCardDensity> values) {
+                              if (values.isNotEmpty) {
+                                _cardDensity.value = values.first;
+                              }
+                            },
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -132,14 +180,17 @@ class _HomePageState extends State<HomePage> {
                         hasScrollBody: false, child: _EmptyTools())
                     : SliverGrid(
                         delegate: SliverChildBuilderDelegate(
-                          (BuildContext context, int index) =>
-                              _ToolCard(tool: _filteredTools[index]),
+                          (BuildContext context, int index) => _ToolCard(
+                            tool: _filteredTools[index],
+                            density: density,
+                          ),
                           childCount: _filteredTools.length,
                         ),
                         gridDelegate:
-                            const SliverGridDelegateWithMaxCrossAxisExtent(
+                            SliverGridDelegateWithMaxCrossAxisExtent(
                           maxCrossAxisExtent: 360,
-                          mainAxisExtent: 176,
+                          mainAxisExtent:
+                              density == ToolCardDensity.compact ? 124 : 176,
                           crossAxisSpacing: 14,
                           mainAxisSpacing: 14,
                         ),
@@ -154,9 +205,10 @@ class _HomePageState extends State<HomePage> {
 }
 
 class _ToolCard extends StatelessWidget {
-  const _ToolCard({required this.tool});
+  const _ToolCard({required this.tool, required this.density});
 
   final ToolDefinition tool;
+  final ToolCardDensity density;
 
   @override
   Widget build(BuildContext context) {
@@ -167,7 +219,9 @@ class _ToolCard extends StatelessWidget {
         onTap: () => Navigator.of(context).push(
             MaterialPageRoute<void>(builder: (_) => ToolPage(tool: tool))),
         child: Padding(
-          padding: const EdgeInsets.all(18),
+          padding: EdgeInsets.all(
+            density == ToolCardDensity.compact ? 14 : 18,
+          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
@@ -180,10 +234,15 @@ class _ToolCard extends StatelessWidget {
                 ],
               ),
               const Spacer(),
-              Text(tool.title, style: theme.textTheme.titleMedium),
+              Text(
+                tool.title,
+                style: density == ToolCardDensity.compact
+                    ? theme.textTheme.titleSmall
+                    : theme.textTheme.titleMedium,
+              ),
               const SizedBox(height: 4),
               Text(tool.description,
-                  maxLines: 2,
+                  maxLines: density == ToolCardDensity.compact ? 1 : 2,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.bodySmall),
             ],
