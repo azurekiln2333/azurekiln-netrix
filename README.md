@@ -83,6 +83,16 @@ removes it after Flutter exits:
 .\tool\ohos_flutter.ps1 run -d ohos
 ```
 
+When running Hvigor directly from DevEco Studio, initialize the same local
+compatibility link once before opening or syncing `netrix_ohos`:
+
+```powershell
+.\tool\ensure_ohos_link.ps1
+```
+
+The link is local and ignored by Git; `netrix_ohos` remains the real project
+directory.
+
 The reachability tool uses TCP rather than privileged ICMP. Batch port probing
 is capped at 256 ports with bounded concurrency. DNS propagation comparison
 uses Cloudflare, Google, and AdGuard; RDAP and TLS inspection also make
