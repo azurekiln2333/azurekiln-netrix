@@ -1,0 +1,7 @@
+{"file":".trellis/spec/frontend/index.md","reason":"Frontend package checklist and quality gate."}
+{"file":".trellis/spec/frontend/component-guidelines.md","reason":"Material 3, compact rows, navigation, and accessibility rules."}
+{"file":".trellis/spec/frontend/state-management.md","reason":"Rules for shared favorites/recent state and notifier ownership."}
+{"file":".trellis/spec/frontend/quality-guidelines.md","reason":"Tool registry, runner, network limits, and test contracts."}
+{"file":".trellis/spec/frontend/type-safety.md","reason":"Typed tool and service boundary requirements."}
+{"file":".trellis/spec/guides/cross-layer-thinking-guide.md","reason":"Required cross-layer review for registry, services, and UI state."}
+{"file":".trellis/spec/guides/code-reuse-thinking-guide.md","reason":"Avoid duplicating row renderers, filters, or validation helpers."}

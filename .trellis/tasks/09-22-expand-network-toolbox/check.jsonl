@@ -1,0 +1,5 @@
+{"file":".trellis/spec/frontend/index.md","reason":"Frontend quality checklist and acceptance gate."}
+{"file":".trellis/spec/frontend/component-guidelines.md","reason":"Responsive Material 3 and accessibility review."}
+{"file":".trellis/spec/frontend/state-management.md","reason":"Review shared notifier ownership and persistence behavior."}
+{"file":".trellis/spec/frontend/quality-guidelines.md","reason":"Review registry, bounded network behavior, and required tests."}
+{"file":".trellis/spec/frontend/type-safety.md","reason":"Review typed boundaries and ToolException handling."}
