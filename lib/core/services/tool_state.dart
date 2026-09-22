@@ -8,9 +8,13 @@ class ToolStateStore {
   static const int maxRecent = 12;
 
   ToolStateStore({File? storageFile, Directory? storageDirectory})
-      : _storageFile = storageFile ?? _defaultStorageFile(storageDirectory);
+      : _storageFile = storageFile == null && _isFlutterTest
+            ? null
+            : storageFile ?? _defaultStorageFile(storageDirectory);
 
-  final File _storageFile;
+  static const bool _isFlutterTest = bool.fromEnvironment('FLUTTER_TEST');
+
+  final File? _storageFile;
   final ValueNotifier<Set<String>> favorites =
       ValueNotifier<Set<String>>(Set<String>.unmodifiable(<String>{}));
   final ValueNotifier<List<String>> recent =
@@ -82,10 +86,11 @@ class ToolStateStore {
   }
 
   Future<_ToolStateSnapshot> _readSnapshot() async {
+    if (_storageFile == null) return _ToolStateSnapshot.empty;
     try {
-      if (!await _storageFile.exists()) return _ToolStateSnapshot.empty;
+      if (!await _storageFile!.exists()) return _ToolStateSnapshot.empty;
 
-      final Object? decoded = jsonDecode(await _storageFile.readAsString());
+      final Object? decoded = jsonDecode(await _storageFile!.readAsString());
       if (decoded is! Map) return _ToolStateSnapshot.empty;
       final Map<Object?, Object?> values = Map<Object?, Object?>.from(decoded);
       return _ToolStateSnapshot(
@@ -98,13 +103,14 @@ class ToolStateStore {
   }
 
   Future<void> _writeSnapshot() async {
+    if (_storageFile == null) return;
     final List<String> favoriteIds = favorites.value.toList()..sort();
     final String contents = jsonEncode(<String, Object>{
       'favorites': favoriteIds,
       'recent': recent.value,
     });
-    await _storageFile.parent.create(recursive: true);
-    await _storageFile.writeAsString(contents, flush: true);
+    await _storageFile!.parent.create(recursive: true);
+    await _storageFile!.writeAsString(contents, flush: true);
   }
 
   static Set<String> _decodeFavorites(Object? raw) {
