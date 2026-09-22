@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'models.dart';
 import 'services/address_service.dart';
+import 'services/advanced_service.dart';
 import 'services/network_service.dart';
 import 'services/text_service.dart';
 
@@ -446,6 +447,219 @@ final List<ToolDefinition> kTools = <ToolDefinition>[
       ToolField(id: 'body', label: '请求体', type: ToolFieldType.multiline, required: false),
     ],
     run: _runCurlBuilder,
+  ),
+  ToolDefinition(
+    id: 'ip-membership',
+    title: 'IPv4 网段归属',
+    titleEn: 'IPv4 CIDR Membership',
+    description: '判断 IPv4 地址是否属于指定 CIDR 网段。',
+    category: ToolCategory.address,
+    icon: Icons.account_tree_outlined,
+    fields: <ToolField>[
+      ToolField(id: 'ip', label: 'IPv4 地址', initialValue: '192.168.1.42'),
+      ToolField(id: 'cidr', label: 'CIDR 网段', initialValue: '192.168.1.0/24'),
+    ],
+    run: _runIpMembership,
+  ),
+  ToolDefinition(
+    id: 'ip-range',
+    title: 'IPv4 地址范围',
+    titleEn: 'IPv4 Range',
+    description: '查看 CIDR 的网络、广播和首尾主机地址。',
+    category: ToolCategory.address,
+    icon: Icons.swap_calls_outlined,
+    fields: <ToolField>[ToolField(id: 'cidr', label: 'CIDR 网段', initialValue: '10.0.0.0/24')],
+    run: _runIpRange,
+  ),
+  ToolDefinition(
+    id: 'reverse-dns',
+    title: '反向 DNS 名称',
+    titleEn: 'Reverse DNS Name',
+    description: '把 IPv4 或 IPv6 地址转换为 in-addr.arpa 或 ip6.arpa 名称。',
+    category: ToolCategory.dns,
+    icon: Icons.dns_outlined,
+    fields: <ToolField>[ToolField(id: 'ip', label: 'IP 地址', initialValue: '192.0.2.1')],
+    run: _runReverseDns,
+  ),
+  ToolDefinition(
+    id: 'dns-name',
+    title: 'DNS 名称检查',
+    titleEn: 'DNS Name Inspector',
+    description: '规范化 DNS 名称并检查标签长度、字符和完全限定形式。',
+    category: ToolCategory.dns,
+    icon: Icons.travel_explore_outlined,
+    fields: <ToolField>[ToolField(id: 'name', label: 'DNS 名称', initialValue: 'Api.Example.com.')],
+    run: _runDnsName,
+  ),
+  ToolDefinition(
+    id: 'query-parser',
+    title: '查询字符串解析',
+    titleEn: 'Query String Parser',
+    description: '解码 URL 查询参数，保留重复键并限制参数数量。',
+    category: ToolCategory.web,
+    icon: Icons.subject_outlined,
+    fields: <ToolField>[ToolField(id: 'query', label: '查询字符串', initialValue: 'q=netrix&page=1&page=2')],
+    run: _runQueryParser,
+  ),
+  ToolDefinition(
+    id: 'query-builder',
+    title: '查询字符串生成',
+    titleEn: 'Query String Builder',
+    description: '从每行 name=value 输入生成百分号编码的查询字符串。',
+    category: ToolCategory.web,
+    icon: Icons.link_outlined,
+    fields: <ToolField>[
+      ToolField(id: 'parameters', label: '参数', type: ToolFieldType.multiline, initialValue: 'q=network toolbox\npage=1'),
+    ],
+    run: _runQueryBuilder,
+  ),
+  ToolDefinition(
+    id: 'http-content-type',
+    title: 'Content-Type 分析',
+    titleEn: 'Content-Type Inspector',
+    description: '拆解 HTTP Content-Type 的媒体类型、字符集和参数。',
+    category: ToolCategory.web,
+    icon: Icons.http_outlined,
+    fields: <ToolField>[ToolField(id: 'contentType', label: 'Content-Type', initialValue: 'application/json; charset=utf-8')],
+    run: _runHttpContentType,
+  ),
+  ToolDefinition(
+    id: 'http-cache-control',
+    title: 'Cache-Control 分析',
+    titleEn: 'Cache-Control Inspector',
+    description: '按指令解析缓存策略，便于排查浏览器和代理缓存行为。',
+    category: ToolCategory.web,
+    icon: Icons.rule_outlined,
+    fields: <ToolField>[ToolField(id: 'header', label: 'Cache-Control', initialValue: 'public, max-age=3600, no-cache')],
+    run: _runHttpCacheControl,
+  ),
+  ToolDefinition(
+    id: 'http-date',
+    title: 'HTTP 日期转换',
+    titleEn: 'HTTP Date Parser',
+    description: '解析 RFC HTTP 日期并输出 UTC ISO-8601 时间。',
+    category: ToolCategory.web,
+    icon: Icons.schedule_outlined,
+    fields: <ToolField>[ToolField(id: 'date', label: 'HTTP 日期', initialValue: 'Tue, 15 Nov 1994 08:12:31 GMT')],
+    run: _runHttpDate,
+  ),
+  ToolDefinition(
+    id: 'basic-auth',
+    title: 'Basic 认证头',
+    titleEn: 'Basic Auth Header',
+    description: '离线生成 UTF-8 Basic Authorization 请求头。',
+    category: ToolCategory.security,
+    icon: Icons.lock_outline,
+    fields: <ToolField>[
+      ToolField(id: 'username', label: '用户名', initialValue: 'netrix'),
+      ToolField(id: 'password', label: '密码', initialValue: 'secret', obscureText: true),
+    ],
+    run: _runBasicAuth,
+  ),
+  ToolDefinition(
+    id: 'timestamp-converter',
+    title: 'Unix 时间戳转换',
+    titleEn: 'Unix Timestamp Converter',
+    description: '识别秒或毫秒 Unix 时间戳并转换为 UTC 时间。',
+    category: ToolCategory.text,
+    icon: Icons.schedule_outlined,
+    fields: <ToolField>[ToolField(id: 'timestamp', label: '时间戳', initialValue: '1720000000', keyboardType: TextInputType.number)],
+    run: _runTimestamp,
+  ),
+  ToolDefinition(
+    id: 'prefix-mask',
+    title: '前缀转子网掩码',
+    titleEn: 'Prefix to Netmask',
+    description: '把 IPv4 CIDR 前缀转换为子网掩码和通配符掩码。',
+    category: ToolCategory.address,
+    icon: Icons.filter_alt_outlined,
+    fields: <ToolField>[ToolField(id: 'prefix', label: '前缀长度', initialValue: '24', keyboardType: TextInputType.number)],
+    run: _runPrefixMask,
+  ),
+  ToolDefinition(
+    id: 'mask-prefix',
+    title: '子网掩码转前缀',
+    titleEn: 'Netmask to Prefix',
+    description: '校验连续 IPv4 子网掩码并转换为 CIDR 前缀。',
+    category: ToolCategory.address,
+    icon: Icons.compare_arrows_outlined,
+    fields: <ToolField>[ToolField(id: 'mask', label: '子网掩码', initialValue: '255.255.255.0')],
+    run: _runMaskPrefix,
+  ),
+  ToolDefinition(
+    id: 'port-range',
+    title: '端口范围分析',
+    titleEn: 'Port Range Analyzer',
+    description: '校验端口范围并计算端口数量，最大限制为 4096 个。',
+    category: ToolCategory.diagnostics,
+    icon: Icons.list_alt_outlined,
+    fields: <ToolField>[ToolField(id: 'ports', label: '端口范围', initialValue: '8000-8080')],
+    run: _runPortRange,
+  ),
+  ToolDefinition(
+    id: 'ipv4-classifier',
+    title: 'IPv4 分类查看',
+    titleEn: 'IPv4 Classifier',
+    description: '查看 IPv4 的传统地址类和常见用途范围。',
+    category: ToolCategory.address,
+    icon: Icons.category_outlined,
+    fields: <ToolField>[ToolField(id: 'ip', label: 'IPv4 地址', initialValue: '192.168.1.1')],
+    run: _runIpv4Classifier,
+  ),
+  ToolDefinition(
+    id: 'ipv4-scope',
+    title: 'IPv4 地址范围',
+    titleEn: 'IPv4 Scope',
+    description: '识别回环、私有、链路本地、组播和共享地址空间。',
+    category: ToolCategory.address,
+    icon: Icons.public_outlined,
+    fields: <ToolField>[ToolField(id: 'ip', label: 'IPv4 地址', initialValue: '10.0.0.1')],
+    run: _runIpv4Scope,
+  ),
+  ToolDefinition(
+    id: 'cookie-parser',
+    title: 'Cookie 请求头分析',
+    titleEn: 'Cookie Header Parser',
+    description: '按名称和值解析 Cookie 请求头，限制最多 64 个 Cookie。',
+    category: ToolCategory.web,
+    icon: Icons.subject_outlined,
+    fields: <ToolField>[ToolField(id: 'cookie', label: 'Cookie', initialValue: 'session=abc123; theme=dark')],
+    run: _runCookieParser,
+  ),
+  ToolDefinition(
+    id: 'url-join',
+    title: 'URL 路径拼接',
+    titleEn: 'URL Resolver',
+    description: '按照 URL 解析规则把基础 URL 和相对路径组合起来。',
+    category: ToolCategory.web,
+    icon: Icons.link_outlined,
+    fields: <ToolField>[
+      ToolField(id: 'base', label: '基础 URL', initialValue: 'https://example.com/api/'),
+      ToolField(id: 'path', label: '相对路径', initialValue: 'v1/status'),
+    ],
+    run: _runUrlJoin,
+  ),
+  ToolDefinition(
+    id: 'http-method',
+    title: 'HTTP 方法参考',
+    titleEn: 'HTTP Method Reference',
+    description: '查看 HTTP 方法是否安全、幂等以及通常是否携带请求体。',
+    category: ToolCategory.web,
+    icon: Icons.rule_outlined,
+    fields: <ToolField>[
+      ToolField(id: 'method', label: '方法', type: ToolFieldType.select, initialValue: 'GET', options: <String>['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS', 'TRACE']),
+    ],
+    run: _runHttpMethod,
+  ),
+  ToolDefinition(
+    id: 'dns-label',
+    title: 'DNS 标签检查',
+    titleEn: 'DNS Label Validator',
+    description: '单独检查一个 DNS 标签的字符和长度限制。',
+    category: ToolCategory.dns,
+    icon: Icons.dns_outlined,
+    fields: <ToolField>[ToolField(id: 'label', label: 'DNS 标签', initialValue: 'gateway-01')],
+    run: _runDnsLabel,
   ),
 ];
 
@@ -893,6 +1107,267 @@ Future<ToolResult> _runCurlBuilder(Map<String, String> values) async {
   }
   parts.add(_shellQuote(url));
   return ToolResult(title: 'cURL 命令已生成', panels: <ToolPanel>[ToolPanel(title: '命令', text: parts.join(' '))]);
+}
+
+Future<ToolResult> _runIpMembership(Map<String, String> values) async {
+  final String ip = requireValue(values['ip'] ?? '', field: 'IPv4 地址');
+  final String cidr = requireValue(values['cidr'] ?? '', field: 'CIDR 网段');
+  final Ipv4RangeInfo range = ipv4Range(cidr);
+  final bool included = ipv4InCidr(ip, cidr);
+  return ToolResult(
+    title: included ? '地址属于网段' : '地址不属于网段',
+    ok: included,
+    rows: <ResultRow>[
+      ResultRow('地址', IPv4Address.parse(ip).dotted),
+      ResultRow('网段', cidr),
+      ResultRow('网络地址', range.network),
+      ResultRow('广播地址', range.broadcast),
+    ],
+  );
+}
+
+Future<ToolResult> _runIpRange(Map<String, String> values) async {
+  final Ipv4RangeInfo range = ipv4Range(values['cidr'] ?? '');
+  return ToolResult(
+    title: 'IPv4 范围计算完成',
+    rows: <ResultRow>[
+      ResultRow('网络地址', range.network),
+      ResultRow('广播地址', range.broadcast),
+      ResultRow('首个主机', range.firstHost),
+      ResultRow('最后主机', range.lastHost),
+      ResultRow('可用主机数', '${range.hostCount}'),
+    ],
+  );
+}
+
+Future<ToolResult> _runReverseDns(Map<String, String> values) async {
+  return ToolResult(
+    title: '反向 DNS 名称已生成',
+    rows: <ResultRow>[
+      ResultRow('IP 地址', requireValue(values['ip'] ?? '', field: 'IP 地址')),
+      ResultRow('PTR 名称', reverseDnsName(values['ip'] ?? '')),
+    ],
+  );
+}
+
+Future<ToolResult> _runDnsName(Map<String, String> values) async {
+  final DnsNameInfo info = inspectDnsName(values['name'] ?? '');
+  return ToolResult(
+    title: 'DNS 名称有效',
+    rows: <ResultRow>[
+      ResultRow('规范化名称', info.name),
+      ResultRow('标签数量', '${info.labels.length}'),
+      ResultRow('完全限定名称', info.isFullyQualified ? '是' : '否'),
+      ResultRow('标签', info.labels.join(' / '), mono: false),
+    ],
+  );
+}
+
+Future<ToolResult> _runQueryParser(Map<String, String> values) async {
+  final List<QueryParameter> parameters = parseQueryString(values['query'] ?? '');
+  return ToolResult(
+    title: '查询字符串解析完成',
+    summary: '${parameters.length} 个参数',
+    rows: parameters
+        .map((QueryParameter item) => ResultRow(item.key, item.value, mono: false))
+        .toList(),
+  );
+}
+
+Future<ToolResult> _runQueryBuilder(Map<String, String> values) async {
+  return ToolResult(
+    title: '查询字符串已生成',
+    panels: <ToolPanel>[
+      ToolPanel(title: '结果', text: buildQueryString(values['parameters'] ?? '')),
+    ],
+  );
+}
+
+Future<ToolResult> _runHttpContentType(Map<String, String> values) async {
+  final ContentTypeInfo info = inspectContentType(values['contentType'] ?? '');
+  return ToolResult(
+    title: 'Content-Type 解析完成',
+    rows: <ResultRow>[
+      ResultRow('媒体类型', info.mediaType),
+      ResultRow('字符集', info.charset ?? '(未声明)'),
+      ResultRow('参数数量', '${info.parameters.length}'),
+    ],
+    panels: <ToolPanel>[
+      ToolPanel(
+        title: '参数',
+        text: info.parameters.isEmpty
+            ? '(无)'
+            : info.parameters.map((HeaderPair item) => '${item.name}=${item.value}').join('\n'),
+      ),
+    ],
+  );
+}
+
+Future<ToolResult> _runHttpCacheControl(Map<String, String> values) async {
+  final List<HeaderPair> directives = parseCacheControl(values['header'] ?? '');
+  return ToolResult(
+    title: 'Cache-Control 解析完成',
+    rows: directives
+        .map((HeaderPair item) => ResultRow(item.name, item.value.isEmpty ? '(无值)' : item.value, mono: false))
+        .toList(),
+  );
+}
+
+Future<ToolResult> _runHttpDate(Map<String, String> values) async {
+  final DateTime date = parseHttpDate(values['date'] ?? '');
+  return ToolResult(
+    title: 'HTTP 日期解析完成',
+    rows: <ResultRow>[
+      ResultRow('UTC ISO-8601', date.toIso8601String()),
+      ResultRow('Unix 秒', '${date.millisecondsSinceEpoch ~/ 1000}'),
+    ],
+  );
+}
+
+Future<ToolResult> _runBasicAuth(Map<String, String> values) async {
+  return ToolResult(
+    title: 'Basic 认证头已生成',
+    panels: <ToolPanel>[
+      ToolPanel(
+        title: 'Authorization',
+        text: basicAuthHeader(values['username'] ?? '', values['password'] ?? ''),
+      ),
+    ],
+  );
+}
+
+Future<ToolResult> _runTimestamp(Map<String, String> values) async {
+  final TimestampInfo info = parseUnixTimestamp(values['timestamp'] ?? '');
+  return ToolResult(
+    title: '时间戳转换完成',
+    rows: <ResultRow>[
+      ResultRow('识别单位', info.unit),
+      ResultRow('UTC ISO-8601', info.dateTime.toIso8601String()),
+      ResultRow('Unix 秒', '${info.seconds}'),
+      ResultRow('Unix 毫秒', '${info.milliseconds}'),
+    ],
+  );
+}
+
+Future<ToolResult> _runPrefixMask(Map<String, String> values) async {
+  final MaskInfo info = maskFromPrefix(values['prefix'] ?? '');
+  return ToolResult(
+    title: '前缀转换完成',
+    rows: <ResultRow>[
+      ResultRow('前缀', '/${info.prefix}'),
+      ResultRow('子网掩码', info.mask),
+      ResultRow('通配符掩码', info.wildcard),
+    ],
+  );
+}
+
+Future<ToolResult> _runMaskPrefix(Map<String, String> values) async {
+  final MaskInfo info = prefixFromMask(values['mask'] ?? '');
+  return ToolResult(
+    title: '子网掩码有效',
+    rows: <ResultRow>[
+      ResultRow('子网掩码', info.mask),
+      ResultRow('前缀', '/${info.prefix}'),
+      ResultRow('通配符掩码', info.wildcard),
+    ],
+  );
+}
+
+Future<ToolResult> _runPortRange(Map<String, String> values) async {
+  final PortRangeInfo info = parsePortRange(values['ports'] ?? '');
+  return ToolResult(
+    title: '端口范围有效',
+    rows: <ResultRow>[
+      ResultRow('起始端口', '${info.start}'),
+      ResultRow('结束端口', '${info.end}'),
+      ResultRow('端口数量', '${info.count}'),
+    ],
+  );
+}
+
+Future<ToolResult> _runIpv4Classifier(Map<String, String> values) async {
+  final Ipv4Classification info = classifyIpv4(values['ip'] ?? '');
+  return ToolResult(
+    title: 'IPv4 分类完成',
+    rows: <ResultRow>[
+      ResultRow('规范化地址', info.address),
+      ResultRow('传统地址类', info.className),
+      ResultRow('地址范围', info.scope, mono: false),
+    ],
+  );
+}
+
+Future<ToolResult> _runIpv4Scope(Map<String, String> values) async {
+  final Ipv4Classification info = classifyIpv4(values['ip'] ?? '');
+  return ToolResult(
+    title: 'IPv4 地址范围已识别',
+    rows: <ResultRow>[
+      ResultRow('地址', info.address),
+      ResultRow('范围', info.scope, mono: false),
+    ],
+  );
+}
+
+Future<ToolResult> _runCookieParser(Map<String, String> values) async {
+  final List<HeaderPair> cookies = parseCookieHeader(values['cookie'] ?? '');
+  return ToolResult(
+    title: 'Cookie 解析完成',
+    summary: '${cookies.length} 个 Cookie',
+    rows: cookies
+        .map((HeaderPair item) => ResultRow(item.name, item.value, mono: false))
+        .toList(),
+  );
+}
+
+Future<ToolResult> _runUrlJoin(Map<String, String> values) async {
+  return ToolResult(
+    title: 'URL 拼接完成',
+    panels: <ToolPanel>[
+      ToolPanel(
+        title: '结果',
+        text: joinHttpUrl(values['base'] ?? '', values['path'] ?? ''),
+      ),
+    ],
+  );
+}
+
+Future<ToolResult> _runHttpMethod(Map<String, String> values) async {
+  final String method = (values['method'] ?? '').trim().toUpperCase();
+  const Set<String> methods = <String>{
+    'GET',
+    'POST',
+    'PUT',
+    'PATCH',
+    'DELETE',
+    'HEAD',
+    'OPTIONS',
+    'TRACE',
+  };
+  if (!methods.contains(method)) throw ToolException('不支持的 HTTP 方法');
+  const Set<String> safe = <String>{'GET', 'HEAD', 'OPTIONS', 'TRACE'};
+  const Set<String> idempotent = <String>{'GET', 'HEAD', 'PUT', 'DELETE', 'OPTIONS', 'TRACE'};
+  return ToolResult(
+    title: '$method 方法参考',
+    rows: <ResultRow>[
+      ResultRow('安全方法', safe.contains(method) ? '是' : '否'),
+      ResultRow('幂等方法', idempotent.contains(method) ? '是' : '否'),
+      ResultRow('通常有请求体', <String>{'POST', 'PUT', 'PATCH'}.contains(method) ? '是' : '否'),
+    ],
+  );
+}
+
+Future<ToolResult> _runDnsLabel(Map<String, String> values) async {
+  final DnsNameInfo info = inspectDnsName(values['label'] ?? '');
+  if (info.labels.length != 1 || info.isFullyQualified) {
+    throw ToolException('请输入单个 DNS 标签，不要包含点号');
+  }
+  return ToolResult(
+    title: 'DNS 标签有效',
+    rows: <ResultRow>[
+      ResultRow('规范化标签', info.labels.single),
+      ResultRow('长度', '${info.labels.single.length}'),
+    ],
+  );
 }
 
 String _shellQuote(String value) => "'${value.replaceAll("'", "'\\''")}'";

@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:netrix/core/models.dart';
 import 'package:netrix/core/services/address_service.dart';
+import 'package:netrix/core/services/advanced_service.dart';
 import 'package:netrix/core/services/text_service.dart';
 
 void main() {
@@ -84,6 +85,71 @@ void main() {
       expect(result.header['alg'], 'HS256');
       expect((result.payload! as Map<String, dynamic>)['role'], 'viewer');
       expect(result.hasSignature, isTrue);
+    });
+  });
+
+  group('advanced network services', () {
+    test('checks IPv4 membership and produces reverse DNS names', () {
+      expect(ipv4InCidr('192.168.1.42', '192.168.1.0/24'), isTrue);
+      expect(ipv4InCidr('192.168.2.42', '192.168.1.0/24'), isFalse);
+      expect(reverseDnsName('192.0.2.1'), '1.2.0.192.in-addr.arpa');
+      expect(
+        reverseDnsName('2001:db8::1'),
+        '1.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.8.b.d.0.1.0.0.2.ip6.arpa',
+      );
+    });
+
+    test('validates DNS names and parses duplicate query keys', () {
+      final DnsNameInfo name = inspectDnsName('Api.Example.com.');
+      expect(name.name, 'api.example.com.');
+      expect(name.labels, <String>['api', 'example', 'com']);
+      expect(name.isFullyQualified, isTrue);
+
+      final List<QueryParameter> query = parseQueryString('q=netrix&page=1&page=2');
+      expect(query.map((QueryParameter item) => item.value).toList(), <String>['netrix', '1', '2']);
+      expect(buildQueryString('q=network toolbox\npage=1'), 'q=network%20toolbox&page=1');
+      expect(() => parseQueryString('broken=%ZZ'), throwsA(isA<ToolException>()));
+    });
+
+    test('parses HTTP metadata and credentials', () {
+      final ContentTypeInfo contentType =
+          inspectContentType('Application/JSON; charset=utf-8');
+      expect(contentType.mediaType, 'application/json');
+      expect(contentType.charset, 'utf-8');
+      expect(
+        parseCacheControl('public, max-age=3600')
+            .map((HeaderPair item) => item.name)
+            .toList(),
+        <String>['public', 'max-age'],
+      );
+      expect(
+        parseCookieHeader('session=abc; theme=dark')
+            .map((HeaderPair item) => item.name)
+            .toList(),
+        <String>['session', 'theme'],
+      );
+      expect(basicAuthHeader('netrix', 'secret'), 'Basic bmV0cml4OnNlY3JldA==');
+    });
+
+    test('converts timestamps, masks, ports, and IPv4 scopes', () {
+      final TimestampInfo timestamp = parseUnixTimestamp('1720000000');
+      expect(timestamp.unit, 'seconds');
+      expect(timestamp.dateTime.isUtc, isTrue);
+      expect(maskFromPrefix('24').mask, '255.255.255.0');
+      expect(maskFromPrefix('24').wildcard, '0.0.0.255');
+      expect(prefixFromMask('255.255.255.0').prefix, 24);
+      expect(parsePortRange('8000-8080').count, 81);
+      expect(classifyIpv4('10.1.2.3').scope, '私有地址');
+      expect(parseHttpDate('Tue, 15 Nov 1994 08:12:31 GMT').year, 1994);
+      expect(joinHttpUrl('https://example.com/api/', 'v1/status'),
+          'https://example.com/api/v1/status');
+    });
+
+    test('rejects invalid bounded inputs', () {
+      expect(() => inspectDnsName('-invalid.example'), throwsA(isA<ToolException>()));
+      expect(() => prefixFromMask('255.0.255.0'), throwsA(isA<ToolException>()));
+      expect(() => parsePortRange('1-4097'), throwsA(isA<ToolException>()));
+      expect(() => basicAuthHeader('user:name', 'secret'), throwsA(isA<ToolException>()));
     });
   });
 }
