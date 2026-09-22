@@ -33,39 +33,33 @@ class ToolStateStore {
 
   /// Toggles one favorite id and best-effort persists the resulting state.
   Future<void> toggleFavorite(String toolId) {
-    return _enqueue(() async {
-      final String? id = _normalizeId(toolId);
-      if (id == null) return;
+    final String? id = _normalizeId(toolId);
+    if (id == null) return Future<void>.value();
 
-      final Set<String> next = <String>{...favorites.value};
-      if (!next.remove(id)) next.add(id);
-      favorites.value = Set<String>.unmodifiable(next);
-      await _writeSnapshot();
-    });
+    final Set<String> next = <String>{...favorites.value};
+    if (!next.remove(id)) next.add(id);
+    favorites.value = Set<String>.unmodifiable(next);
+    return _enqueue(_writeSnapshot);
   }
 
   /// Records an id at the front of recent history, capped at [maxRecent].
   Future<void> recordRecent(String toolId) {
-    return _enqueue(() async {
-      final String? id = _normalizeId(toolId);
-      if (id == null) return;
+    final String? id = _normalizeId(toolId);
+    if (id == null) return Future<void>.value();
 
-      final List<String> next = <String>[...recent.value]..remove(id);
-      next.insert(0, id);
-      if (next.length > maxRecent) {
-        next.removeRange(maxRecent, next.length);
-      }
-      recent.value = List<String>.unmodifiable(next);
-      await _writeSnapshot();
-    });
+    final List<String> next = <String>[...recent.value]..remove(id);
+    next.insert(0, id);
+    if (next.length > maxRecent) {
+      next.removeRange(maxRecent, next.length);
+    }
+    recent.value = List<String>.unmodifiable(next);
+    return _enqueue(_writeSnapshot);
   }
 
   /// Clears recent history and best-effort persists the resulting state.
   Future<void> clearRecent() {
-    return _enqueue(() async {
-      recent.value = const <String>[];
-      await _writeSnapshot();
-    });
+    recent.value = const <String>[];
+    return _enqueue(_writeSnapshot);
   }
 
   void dispose() {
