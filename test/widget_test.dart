@@ -15,7 +15,9 @@ void main() {
     expect(find.text('最近使用'), findsOneWidget);
     expect(find.text('最近'), findsNothing);
     expect(find.byType(TextField), findsNothing);
-    expect(tester.getSize(find.byType(Card).first).height, 136);
+    expect(find.byKey(const ValueKey<String>('home-local-network')),
+        findsOneWidget);
+    expect(tester.getSize(find.byType(Card).at(1)).height, 136);
 
     await tester.tap(find.byTooltip('查看全部工具'));
     await tester.pumpAndSettle();

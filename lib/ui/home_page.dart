@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../core/models.dart';
+import '../core/services/network_service.dart';
 import '../core/services/tool_state.dart';
 import 'tool_page.dart';
 
@@ -40,6 +41,7 @@ class _HomePageState extends State<HomePage> {
   late final bool _ownsStore;
   late final ValueNotifier<ToolCardDensity> _cardDensity;
   late final bool _ownsCardDensity;
+  late Future<List<LocalInterfaceInfo>> _localInterfacesFuture;
   ToolCategory? _category;
   _HomeDestination _destination = _HomeDestination.home;
 
@@ -51,6 +53,7 @@ class _HomePageState extends State<HomePage> {
     _ownsCardDensity = widget.cardDensity == null;
     _cardDensity = widget.cardDensity ??
         ValueNotifier<ToolCardDensity>(ToolCardDensity.standard);
+    _localInterfacesFuture = const NetworkService().localInterfaces();
     _searchController.addListener(_refresh);
     unawaited(_loadState());
   }
@@ -90,6 +93,12 @@ class _HomePageState extends State<HomePage> {
   }
 
   void _refresh() => setState(() {});
+
+  void _reloadLocalInterfaces() {
+    setState(() {
+      _localInterfacesFuture = const NetworkService().localInterfaces();
+    });
+  }
 
   List<ToolDefinition> get _filteredTools {
     final String query = _searchController.text.trim().toLowerCase();
@@ -268,7 +277,16 @@ class _HomePageState extends State<HomePage> {
               sliver: const SliverToBoxAdapter(child: _HomeIntro()),
             ),
             SliverPadding(
-              padding: EdgeInsets.fromLTRB(horizontal, 28, horizontal, 12),
+              padding: EdgeInsets.fromLTRB(horizontal, 24, horizontal, 0),
+              sliver: SliverToBoxAdapter(
+                child: _LocalNetworkCard(
+                  future: _localInterfacesFuture,
+                  onRetry: _reloadLocalInterfaces,
+                ),
+              ),
+            ),
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(horizontal, 24, horizontal, 10),
               sliver: SliverToBoxAdapter(
                 child: _SectionHeading(
                   title: '最近使用',
@@ -280,7 +298,7 @@ class _HomePageState extends State<HomePage> {
               ),
             ),
             SliverPadding(
-              padding: EdgeInsets.fromLTRB(horizontal, 0, horizontal, 32),
+              padding: EdgeInsets.fromLTRB(horizontal, 0, horizontal, 18),
               sliver: recentTools.isEmpty
                   ? const SliverToBoxAdapter(child: _RecentEmpty())
                   : density == ToolCardDensity.compact
@@ -288,7 +306,7 @@ class _HomePageState extends State<HomePage> {
                       : _homeStandardSliver(recentTools),
             ),
             SliverPadding(
-              padding: EdgeInsets.fromLTRB(horizontal, 28, horizontal, 12),
+              padding: EdgeInsets.fromLTRB(horizontal, 16, horizontal, 10),
               sliver: SliverToBoxAdapter(
                 child: _SectionHeading(
                   title: '全部',
@@ -302,13 +320,13 @@ class _HomePageState extends State<HomePage> {
               ),
             ),
             SliverPadding(
-              padding: EdgeInsets.fromLTRB(horizontal, 0, horizontal, 20),
+              padding: EdgeInsets.fromLTRB(horizontal, 0, horizontal, 18),
               sliver: density == ToolCardDensity.compact
                   ? _compactSliver(allTools)
                   : _homeStandardSliver(allTools),
             ),
             SliverPadding(
-              padding: EdgeInsets.fromLTRB(horizontal, 28, horizontal, 12),
+              padding: EdgeInsets.fromLTRB(horizontal, 16, horizontal, 10),
               sliver: SliverToBoxAdapter(
                 child: _SectionHeading(
                   title: '收藏',
@@ -324,7 +342,7 @@ class _HomePageState extends State<HomePage> {
               ),
             ),
             SliverPadding(
-              padding: EdgeInsets.fromLTRB(horizontal, 0, horizontal, 32),
+              padding: EdgeInsets.fromLTRB(horizontal, 0, horizontal, 24),
               sliver: favoriteTools.isEmpty
                   ? const SliverToBoxAdapter(
                       child: _InlineEmpty(
@@ -491,6 +509,166 @@ class _HomeIntro extends StatelessWidget {
           '诊断连接、解析地址、测试 Web 请求并处理常见编码。',
           style: theme.textTheme.bodyLarge,
         ),
+      ],
+    );
+  }
+}
+
+class _LocalNetworkCard extends StatelessWidget {
+  const _LocalNetworkCard({required this.future, required this.onRetry});
+
+  final Future<List<LocalInterfaceInfo>> future;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<List<LocalInterfaceInfo>>(
+      future: future,
+      builder: (BuildContext context,
+          AsyncSnapshot<List<LocalInterfaceInfo>> snapshot) {
+        return Card(
+          key: const ValueKey<String>('home-local-network'),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 10, 14),
+            child: _buildContent(context, snapshot),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildContent(
+    BuildContext context,
+    AsyncSnapshot<List<LocalInterfaceInfo>> snapshot,
+  ) {
+    final ThemeData theme = Theme.of(context);
+    final Widget action = IconButton(
+      tooltip: '刷新本机地址',
+      onPressed: onRetry,
+      icon: const Icon(Icons.refresh_outlined),
+    );
+
+    if (snapshot.connectionState == ConnectionState.waiting) {
+      return _LocalNetworkStatus(
+        icon: Icons.router_outlined,
+        title: '本机网络',
+        message: '正在读取本机地址',
+        action: action,
+        progressColor: theme.colorScheme.primary,
+      );
+    }
+
+    if (snapshot.hasError) {
+      return _LocalNetworkStatus(
+        icon: Icons.router_outlined,
+        title: '本机网络',
+        message: '暂时无法读取本机地址',
+        action: action,
+        progressColor: theme.colorScheme.error,
+      );
+    }
+
+    final List<LocalInterfaceInfo> interfaces = (snapshot.data ?? const [])
+        .where((LocalInterfaceInfo item) => item.addresses.isNotEmpty)
+        .take(4)
+        .toList();
+    if (interfaces.isEmpty) {
+      return _LocalNetworkStatus(
+        icon: Icons.router_outlined,
+        title: '本机网络',
+        message: '未发现可用网络地址',
+        action: action,
+        progressColor: theme.colorScheme.outline,
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Row(
+          children: <Widget>[
+            Icon(Icons.router_outlined, color: theme.colorScheme.primary),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text('本机网络', style: theme.textTheme.titleMedium),
+                  Text(
+                    '当前设备可见的 IP 地址',
+                    style: theme.textTheme.bodySmall,
+                  ),
+                ],
+              ),
+            ),
+            action,
+          ],
+        ),
+        const SizedBox(height: 10),
+        for (final LocalInterfaceInfo item in interfaces)
+          Padding(
+            padding: const EdgeInsets.only(top: 5),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                SizedBox(
+                  width: 92,
+                  child: Text(
+                    item.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.labelMedium,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    item.addresses.join('  ·  '),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodyMedium,
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+class _LocalNetworkStatus extends StatelessWidget {
+  const _LocalNetworkStatus({
+    required this.icon,
+    required this.title,
+    required this.message,
+    required this.action,
+    required this.progressColor,
+  });
+
+  final IconData icon;
+  final String title;
+  final String message;
+  final Widget action;
+  final Color progressColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    return Row(
+      children: <Widget>[
+        Icon(icon, color: progressColor),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(title, style: theme.textTheme.titleMedium),
+              Text(message, style: theme.textTheme.bodySmall),
+            ],
+          ),
+        ),
+        action,
       ],
     );
   }
