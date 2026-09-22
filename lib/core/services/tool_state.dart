@@ -64,6 +64,11 @@ class ToolStateStore {
     });
   }
 
+  void dispose() {
+    favorites.dispose();
+    recent.dispose();
+  }
+
   Future<void> _enqueue(Future<void> Function() action) {
     final Future<void> operation = _pending.then<void>((_) async {
       try {
