@@ -16,13 +16,16 @@ $createdCompatibilityLink = $false
 if (Test-Path -LiteralPath $compatibilityPath) {
     $compatibilityItem = Get-Item -LiteralPath $compatibilityPath -Force
     $nativeResolved = (Resolve-Path -LiteralPath $nativeProject).Path
-    $compatibilityResolved = (Resolve-Path -LiteralPath $compatibilityPath).Path
+    $compatibilityTarget = $compatibilityItem.Target
+    if ($compatibilityTarget -is [array]) {
+        $compatibilityTarget = $compatibilityTarget[0]
+    }
+    $compatibilityResolved = (Resolve-Path -LiteralPath $compatibilityTarget).Path
 
     if ($compatibilityItem.LinkType -notin @('Junction', 'SymbolicLink') -or
         $compatibilityResolved -ne $nativeResolved) {
         throw "The path '$compatibilityPath' exists and is not a compatibility link to '$nativeProject'. Remove or rename it before running this command."
     }
-    $createdCompatibilityLink = $true
 } else {
     New-Item -ItemType Junction -Path $compatibilityPath -Target $nativeProject | Out-Null
     $createdCompatibilityLink = $true
