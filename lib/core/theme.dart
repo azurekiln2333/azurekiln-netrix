@@ -17,9 +17,15 @@ ThemeData buildNetrixTheme(Brightness brightness) {
       centerTitle: false,
     ),
     cardTheme: CardThemeData(
+      color: scheme.surfaceContainerLow,
       elevation: 0,
       margin: EdgeInsets.zero,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      shadowColor: Colors.transparent,
+      surfaceTintColor: Colors.transparent,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.7)),
+      ),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,

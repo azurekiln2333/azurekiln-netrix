@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
@@ -8,7 +9,12 @@ import 'tool_page.dart';
 
 enum ToolCardDensity { standard, compact }
 
-enum _HomeDestination { home, favorites, recent, settings }
+enum _HomeDestination { home, all, favorites, settings }
+
+double _contentHorizontalPadding(double width) {
+  if (width < 600) return 16;
+  return math.max(32, (width - 1120) / 2);
+}
 
 class HomePage extends StatefulWidget {
   const HomePage({
@@ -51,6 +57,26 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _loadState() async {
     await _store.load();
+    if (!mounted) return;
+    widget.themeMode.value = _themeModeFromStorage(_store.themeMode.value);
+    _cardDensity.value = _cardDensityFromStorage(_store.cardDensity.value);
+  }
+
+  ThemeMode _themeModeFromStorage(String value) {
+    switch (value) {
+      case 'light':
+        return ThemeMode.light;
+      case 'dark':
+        return ThemeMode.dark;
+      default:
+        return ThemeMode.system;
+    }
+  }
+
+  ToolCardDensity _cardDensityFromStorage(String value) {
+    return value == 'compact'
+        ? ToolCardDensity.compact
+        : ToolCardDensity.standard;
   }
 
   @override
@@ -104,10 +130,12 @@ class _HomePageState extends State<HomePage> {
       builder: (BuildContext context, ToolCardDensity density, Widget? child) {
         return ValueListenableBuilder<Set<String>>(
           valueListenable: _store.favorites,
-          builder: (BuildContext context, Set<String> favoriteIds, Widget? child) {
+          builder:
+              (BuildContext context, Set<String> favoriteIds, Widget? child) {
             return ValueListenableBuilder<List<String>>(
               valueListenable: _store.recent,
-              builder: (BuildContext context, List<String> recentIds, Widget? child) {
+              builder: (BuildContext context, List<String> recentIds,
+                  Widget? child) {
                 return _buildPage(
                   context,
                   density,
@@ -131,10 +159,6 @@ class _HomePageState extends State<HomePage> {
     return Scaffold(
       appBar: AppBar(
         title: Text(_destinationTitle),
-        actions: <Widget>[
-          _ThemeMenu(themeMode: widget.themeMode),
-          const SizedBox(width: 8),
-        ],
       ),
       body: _buildDestination(
         context,
@@ -154,13 +178,14 @@ class _HomePageState extends State<HomePage> {
             label: '首页',
           ),
           NavigationDestination(
+            icon: Icon(Icons.apps_outlined),
+            selectedIcon: Icon(Icons.apps),
+            label: '全部',
+          ),
+          NavigationDestination(
             icon: Icon(Icons.star_border),
             selectedIcon: Icon(Icons.star),
             label: '收藏',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.history),
-            label: '最近',
           ),
           NavigationDestination(
             icon: Icon(Icons.settings_outlined),
@@ -176,10 +201,10 @@ class _HomePageState extends State<HomePage> {
     switch (_destination) {
       case _HomeDestination.home:
         return 'Netrix';
+      case _HomeDestination.all:
+        return '全部工具';
       case _HomeDestination.favorites:
         return '收藏工具';
-      case _HomeDestination.recent:
-        return '最近使用';
       case _HomeDestination.settings:
         return '设置';
     }
@@ -193,7 +218,9 @@ class _HomePageState extends State<HomePage> {
   ) {
     switch (_destination) {
       case _HomeDestination.home:
-        return _buildHome(context, density);
+        return _buildHome(context, density, favoriteIds, recentIds);
+      case _HomeDestination.all:
+        return _buildAllTools(context, density);
       case _HomeDestination.favorites:
         return _buildToolList(
           _favoriteTools(favoriteIds),
@@ -201,49 +228,143 @@ class _HomePageState extends State<HomePage> {
           emptyDescription: '点击工具旁的星标即可收藏。',
           emptyIcon: Icons.star_border,
         );
-      case _HomeDestination.recent:
-        return _buildToolList(
-          _recentTools(recentIds),
-          emptyTitle: '还没有最近使用的工具',
-          emptyDescription: '打开工具后，它会出现在这里。',
-          emptyIcon: Icons.history,
-        );
       case _HomeDestination.settings:
         return _SettingsView(
           density: density,
           themeMode: widget.themeMode,
           onDensityChanged: (ToolCardDensity value) {
             _cardDensity.value = value;
+            unawaited(_store.setCardDensity(value.name));
+          },
+          onThemeModeChanged: (ThemeMode value) {
+            widget.themeMode.value = value;
+            unawaited(_store.setThemeMode(value.name));
           },
           onClearRecent: () => unawaited(_store.clearRecent()),
         );
     }
   }
 
-  Widget _buildHome(BuildContext context, ToolCardDensity density) {
-    final List<ToolDefinition> tools = _filteredTools;
+  Widget _buildHome(
+    BuildContext context,
+    ToolCardDensity density,
+    Set<String> favoriteIds,
+    List<String> recentIds,
+  ) {
+    final List<ToolDefinition> recentTools =
+        _recentTools(recentIds).take(3).toList();
+    final List<ToolDefinition> allTools = widget.tools.take(3).toList();
+    final List<ToolDefinition> favoriteTools =
+        _favoriteTools(favoriteIds).take(3).toList();
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
-        final double horizontal = constraints.maxWidth < 600 ? 16 : 32;
+        final double horizontal =
+            _contentHorizontalPadding(constraints.maxWidth);
         return CustomScrollView(
           key: const PageStorageKey<String>('home-scroll'),
           slivers: <Widget>[
             SliverPadding(
               padding: EdgeInsets.fromLTRB(horizontal, 20, horizontal, 0),
+              sliver: const SliverToBoxAdapter(child: _HomeIntro()),
+            ),
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(horizontal, 28, horizontal, 12),
               sliver: SliverToBoxAdapter(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 1120),
-                  child: _HomeHeader(
-                    searchController: _searchController,
-                    category: _category,
-                    density: density,
-                    onCategoryChanged: (ToolCategory? category) {
-                      setState(() => _category = category);
-                    },
-                    onDensityChanged: (ToolCardDensity value) {
-                      _cardDensity.value = value;
-                    },
-                  ),
+                child: _SectionHeading(
+                  title: '最近使用',
+                  subtitle: recentTools.isEmpty
+                      ? '你打开过的工具会出现在这里'
+                      : '显示最近使用的 ${recentTools.length} 项',
+                  icon: Icons.history,
+                ),
+              ),
+            ),
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(horizontal, 0, horizontal, 32),
+              sliver: recentTools.isEmpty
+                  ? const SliverToBoxAdapter(child: _RecentEmpty())
+                  : density == ToolCardDensity.compact
+                      ? _compactSliver(recentTools)
+                      : _homeStandardSliver(recentTools),
+            ),
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(horizontal, 28, horizontal, 12),
+              sliver: SliverToBoxAdapter(
+                child: _SectionHeading(
+                  title: '全部',
+                  subtitle: '浏览全部网络工具',
+                  icon: Icons.apps_outlined,
+                  action: () => setState(() {
+                    _destination = _HomeDestination.all;
+                  }),
+                  actionTooltip: '查看全部工具',
+                ),
+              ),
+            ),
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(horizontal, 0, horizontal, 20),
+              sliver: density == ToolCardDensity.compact
+                  ? _compactSliver(allTools)
+                  : _homeStandardSliver(allTools),
+            ),
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(horizontal, 28, horizontal, 12),
+              sliver: SliverToBoxAdapter(
+                child: _SectionHeading(
+                  title: '收藏',
+                  subtitle: favoriteTools.isEmpty
+                      ? '收藏常用工具，方便下次快速打开'
+                      : '显示收藏的 ${favoriteTools.length} 项',
+                  icon: Icons.star_border,
+                  action: () => setState(() {
+                    _destination = _HomeDestination.favorites;
+                  }),
+                  actionTooltip: '查看收藏工具',
+                ),
+              ),
+            ),
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(horizontal, 0, horizontal, 32),
+              sliver: favoriteTools.isEmpty
+                  ? const SliverToBoxAdapter(
+                      child: _InlineEmpty(
+                        icon: Icons.star_border,
+                        message: '还没有收藏的工具',
+                      ),
+                    )
+                  : density == ToolCardDensity.compact
+                      ? _compactSliver(favoriteTools)
+                      : _homeStandardSliver(favoriteTools),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildAllTools(BuildContext context, ToolCardDensity density) {
+    final List<ToolDefinition> tools = _filteredTools;
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        final double horizontal =
+            _contentHorizontalPadding(constraints.maxWidth);
+        return CustomScrollView(
+          key: const PageStorageKey<String>('all-tools-scroll'),
+          slivers: <Widget>[
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(horizontal, 20, horizontal, 0),
+              sliver: SliverToBoxAdapter(
+                child: _AllToolsHeader(
+                  searchController: _searchController,
+                  category: _category,
+                  density: density,
+                  onCategoryChanged: (ToolCategory? category) {
+                    setState(() => _category = category);
+                  },
+                  onDensityChanged: (ToolCardDensity value) {
+                    _cardDensity.value = value;
+                    unawaited(_store.setCardDensity(value.name));
+                  },
                 ),
               ),
             ),
@@ -276,7 +397,8 @@ class _HomePageState extends State<HomePage> {
   }) {
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
-        final double horizontal = constraints.maxWidth < 600 ? 16 : 32;
+        final double horizontal =
+            _contentHorizontalPadding(constraints.maxWidth);
         return CustomScrollView(
           slivers: <Widget>[
             SliverPadding(
@@ -316,6 +438,24 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  SliverGrid _homeStandardSliver(List<ToolDefinition> tools) {
+    return SliverGrid(
+      delegate: SliverChildBuilderDelegate(
+        (BuildContext context, int index) => _ToolCard(
+          tool: tools[index],
+          store: _store,
+        ),
+        childCount: tools.length,
+      ),
+      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+        maxCrossAxisExtent: 360,
+        mainAxisExtent: 136,
+        crossAxisSpacing: 12,
+        mainAxisSpacing: 12,
+      ),
+    );
+  }
+
   Widget _compactSliver(List<ToolDefinition> tools) {
     return _toolRowsSliver(tools);
   }
@@ -336,8 +476,112 @@ class _HomePageState extends State<HomePage> {
   }
 }
 
-class _HomeHeader extends StatelessWidget {
-  const _HomeHeader({
+class _HomeIntro extends StatelessWidget {
+  const _HomeIntro();
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        Text('网络工具箱', style: theme.textTheme.headlineMedium),
+        const SizedBox(height: 6),
+        Text(
+          '诊断连接、解析地址、测试 Web 请求并处理常见编码。',
+          style: theme.textTheme.bodyLarge,
+        ),
+      ],
+    );
+  }
+}
+
+class _SectionHeading extends StatelessWidget {
+  const _SectionHeading({
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    this.action,
+    this.actionTooltip,
+  });
+
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final VoidCallback? action;
+  final String? actionTooltip;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    return Row(
+      children: <Widget>[
+        Icon(icon, size: 20, color: theme.colorScheme.primary),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(title, style: theme.textTheme.titleLarge),
+              const SizedBox(height: 2),
+              Text(subtitle, style: theme.textTheme.bodySmall),
+            ],
+          ),
+        ),
+        if (action != null)
+          IconButton(
+            tooltip: actionTooltip,
+            onPressed: action,
+            icon: const Icon(Icons.arrow_forward_outlined),
+          ),
+      ],
+    );
+  }
+}
+
+class _RecentEmpty extends StatelessWidget {
+  const _RecentEmpty();
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    return _InlineEmpty(
+      icon: Icons.history_toggle_off,
+      message: '还没有最近使用的工具，去“全部”页打开一个工具吧。',
+      color: theme.colorScheme.outline,
+    );
+  }
+}
+
+class _InlineEmpty extends StatelessWidget {
+  const _InlineEmpty({
+    required this.icon,
+    required this.message,
+    this.color,
+  });
+
+  final IconData icon;
+  final String message;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Row(
+        children: <Widget>[
+          Icon(icon, color: color ?? theme.colorScheme.outline),
+          const SizedBox(width: 12),
+          Expanded(child: Text(message, style: theme.textTheme.bodyMedium)),
+        ],
+      ),
+    );
+  }
+}
+
+class _AllToolsHeader extends StatelessWidget {
+  const _AllToolsHeader({
     required this.searchController,
     required this.category,
     required this.density,
@@ -357,10 +601,9 @@ class _HomeHeader extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Text('网络工具箱', style: theme.textTheme.headlineMedium),
+        Text('全部工具', style: theme.textTheme.headlineMedium),
         const SizedBox(height: 6),
-        Text('诊断连接、解析地址、测试 Web 请求并处理常见编码。',
-            style: theme.textTheme.bodyLarge),
+        Text('按分类浏览、搜索并打开网络诊断工具。', style: theme.textTheme.bodyLarge),
         const SizedBox(height: 22),
         TextField(
           controller: searchController,
@@ -434,7 +677,7 @@ class _ToolCard extends StatelessWidget {
       child: InkWell(
         onTap: () => _openTool(context, tool, store),
         child: Padding(
-          padding: const EdgeInsets.all(18),
+          padding: const EdgeInsets.all(14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
@@ -550,7 +793,8 @@ class _FavoriteButton extends StatelessWidget {
   }
 }
 
-void _openTool(BuildContext context, ToolDefinition tool, ToolStateStore store) {
+void _openTool(
+    BuildContext context, ToolDefinition tool, ToolStateStore store) {
   Navigator.of(context).push(
     MaterialPageRoute<void>(
       builder: (_) => ToolPage(tool: tool, store: store),
@@ -587,97 +831,164 @@ class _EmptyTools extends StatelessWidget {
   }
 }
 
-class _ThemeMenu extends StatelessWidget {
-  const _ThemeMenu({required this.themeMode});
-
-  final ValueNotifier<ThemeMode> themeMode;
-
-  @override
-  Widget build(BuildContext context) {
-    return PopupMenuButton<ThemeMode>(
-      tooltip: '主题模式',
-      icon: const Icon(Icons.brightness_6_outlined),
-      initialValue: themeMode.value,
-      onSelected: (ThemeMode mode) => themeMode.value = mode,
-      itemBuilder: (BuildContext context) => const <PopupMenuEntry<ThemeMode>>[
-        PopupMenuItem(value: ThemeMode.system, child: Text('跟随系统')),
-        PopupMenuItem(value: ThemeMode.light, child: Text('浅色')),
-        PopupMenuItem(value: ThemeMode.dark, child: Text('深色')),
-      ],
-    );
-  }
-}
-
 class _SettingsView extends StatelessWidget {
   const _SettingsView({
     required this.density,
     required this.themeMode,
     required this.onDensityChanged,
+    required this.onThemeModeChanged,
     required this.onClearRecent,
   });
 
   final ToolCardDensity density;
   final ValueNotifier<ThemeMode> themeMode;
   final ValueChanged<ToolCardDensity> onDensityChanged;
+  final ValueChanged<ThemeMode> onThemeModeChanged;
   final VoidCallback onClearRecent;
 
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
-      children: <Widget>[
-        Text('显示', style: theme.textTheme.titleMedium),
-        const SizedBox(height: 10),
-        SegmentedButton<ToolCardDensity>(
-          segments: const <ButtonSegment<ToolCardDensity>>[
-            ButtonSegment<ToolCardDensity>(
-              value: ToolCardDensity.standard,
-              icon: Icon(Icons.view_agenda_outlined),
-              label: Text('标准卡片'),
-            ),
-            ButtonSegment<ToolCardDensity>(
-              value: ToolCardDensity.compact,
-              icon: Icon(Icons.view_compact_outlined),
-              label: Text('紧凑行'),
+    return LayoutBuilder(
+      builder: (BuildContext context, BoxConstraints constraints) {
+        final double horizontal = constraints.maxWidth < 600 ? 16 : 32;
+        return ListView(
+          padding: EdgeInsets.fromLTRB(horizontal, 20, horizontal, 32),
+          children: <Widget>[
+            Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 720),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text('偏好设置', style: theme.textTheme.headlineSmall),
+                    const SizedBox(height: 6),
+                    Text(
+                      '调整工具箱的显示方式，这些选择会自动记住。',
+                      style: theme.textTheme.bodyMedium,
+                    ),
+                    const SizedBox(height: 20),
+                    _SettingsSection(
+                      icon: Icons.view_quilt_outlined,
+                      title: '工具列表',
+                      description: '选择全部工具页的展示密度。',
+                      child: SegmentedButton<ToolCardDensity>(
+                        segments: const <ButtonSegment<ToolCardDensity>>[
+                          ButtonSegment<ToolCardDensity>(
+                            value: ToolCardDensity.standard,
+                            icon: Icon(Icons.view_agenda_outlined),
+                            label: Text('标准卡片'),
+                          ),
+                          ButtonSegment<ToolCardDensity>(
+                            value: ToolCardDensity.compact,
+                            icon: Icon(Icons.view_compact_outlined),
+                            label: Text('紧凑行'),
+                          ),
+                        ],
+                        selected: <ToolCardDensity>{density},
+                        showSelectedIcon: false,
+                        onSelectionChanged: (Set<ToolCardDensity> values) {
+                          if (values.isNotEmpty) onDensityChanged(values.first);
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    _SettingsSection(
+                      icon: Icons.palette_outlined,
+                      title: '外观主题',
+                      description: '选择应用使用的颜色模式。',
+                      child: ValueListenableBuilder<ThemeMode>(
+                        valueListenable: themeMode,
+                        builder: (BuildContext context, ThemeMode mode,
+                            Widget? child) {
+                          return DropdownButtonFormField<ThemeMode>(
+                            value: mode,
+                            decoration:
+                                const InputDecoration(labelText: '主题模式'),
+                            items: const <DropdownMenuItem<ThemeMode>>[
+                              DropdownMenuItem(
+                                  value: ThemeMode.system, child: Text('跟随系统')),
+                              DropdownMenuItem(
+                                  value: ThemeMode.light, child: Text('浅色')),
+                              DropdownMenuItem(
+                                  value: ThemeMode.dark, child: Text('深色')),
+                            ],
+                            onChanged: (ThemeMode? value) {
+                              if (value != null) onThemeModeChanged(value);
+                            },
+                          );
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    _SettingsSection(
+                      icon: Icons.history_outlined,
+                      title: '使用记录',
+                      description: '清除首页显示的最近使用工具。',
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: FilledButton.tonalIcon(
+                          onPressed: onClearRecent,
+                          icon: const Icon(Icons.delete_sweep_outlined),
+                          label: const Text('清除最近使用'),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ],
-          selected: <ToolCardDensity>{density},
-          showSelectedIcon: false,
-          onSelectionChanged: (Set<ToolCardDensity> values) {
-            if (values.isNotEmpty) onDensityChanged(values.first);
-          },
-        ),
-        const SizedBox(height: 28),
-        Text('主题', style: theme.textTheme.titleMedium),
-        const SizedBox(height: 10),
-        ValueListenableBuilder<ThemeMode>(
-          valueListenable: themeMode,
-          builder: (BuildContext context, ThemeMode mode, Widget? child) {
-            return DropdownButtonFormField<ThemeMode>(
-              value: mode,
-              decoration: const InputDecoration(labelText: '主题模式'),
-              items: const <DropdownMenuItem<ThemeMode>>[
-                DropdownMenuItem(
-                    value: ThemeMode.system, child: Text('跟随系统')),
-                DropdownMenuItem(value: ThemeMode.light, child: Text('浅色')),
-                DropdownMenuItem(value: ThemeMode.dark, child: Text('深色')),
+        );
+      },
+    );
+  }
+}
+
+class _SettingsSection extends StatelessWidget {
+  const _SettingsSection({
+    required this.icon,
+    required this.title,
+    required this.description,
+    required this.child,
+  });
+
+  final IconData icon;
+  final String title;
+  final String description;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Row(
+              children: <Widget>[
+                Icon(icon, color: theme.colorScheme.primary),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(title, style: theme.textTheme.titleMedium),
+                      const SizedBox(height: 2),
+                      Text(description, style: theme.textTheme.bodySmall),
+                    ],
+                  ),
+                ),
               ],
-              onChanged: (ThemeMode? value) {
-                if (value != null) themeMode.value = value;
-              },
-            );
-          },
+            ),
+            const SizedBox(height: 16),
+            child,
+          ],
         ),
-        const SizedBox(height: 28),
-        Text('历史记录', style: theme.textTheme.titleMedium),
-        const SizedBox(height: 10),
-        FilledButton.tonalIcon(
-          onPressed: onClearRecent,
-          icon: const Icon(Icons.delete_sweep_outlined),
-          label: const Text('清除最近使用'),
-        ),
-      ],
+      ),
     );
   }
 }
