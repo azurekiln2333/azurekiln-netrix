@@ -5,23 +5,57 @@ import 'package:netrix/main.dart';
 import 'package:netrix/ui/home_page.dart';
 
 void main() {
-  testWidgets('renders the Material 3 toolbox home and opens a tool',
+  testWidgets('renders the Material 3 toolbox and switches destinations',
       (WidgetTester tester) async {
     await tester.pumpWidget(const NetrixApp());
     await tester.pumpAndSettle();
 
     expect(find.text('网络工具箱'), findsOneWidget);
     expect(find.text('主机连通性'), findsOneWidget);
+    expect(find.byType(NavigationBar), findsOneWidget);
     expect(find.byType(SegmentedButton<ToolCardDensity>), findsOneWidget);
 
-    final Finder firstCard = find.ancestor(
-      of: find.text('主机连通性'),
-      matching: find.byType(Card),
-    );
-    final double standardHeight = tester.getSize(firstCard).height;
+    await tester.tap(find.text('收藏'));
+    await tester.pumpAndSettle();
+    expect(find.text('还没有收藏工具'), findsOneWidget);
+
+    await tester.tap(find.text('最近'));
+    await tester.pumpAndSettle();
+    expect(find.text('还没有最近使用的工具'), findsOneWidget);
+
+    await tester.tap(find.text('设置'));
+    await tester.pumpAndSettle();
+    expect(find.text('清除最近使用'), findsOneWidget);
+    expect(find.text('主题模式'), findsOneWidget);
+  });
+
+  testWidgets('toggles favorites and renders compact tools as one row',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(const NetrixApp());
+    await tester.pumpAndSettle();
+
     await tester.tap(find.text('紧凑'));
     await tester.pumpAndSettle();
-    expect(tester.getSize(firstCard).height, lessThan(standardHeight));
+
+    final Finder row = find.byType(Card).first;
+    expect(tester.getSize(row).height, 68);
+    expect(find.byTooltip('添加收藏'), findsWidgets);
+    expect(find.byTooltip('打开工具'), findsWidgets);
+
+    await tester.tap(find.byTooltip('添加收藏').first);
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('取消收藏'), findsWidgets);
+
+    await tester.tap(find.text('收藏'));
+    await tester.pumpAndSettle();
+    expect(find.text('主机连通性'), findsOneWidget);
+    expect(find.byTooltip('取消收藏'), findsOneWidget);
+  });
+
+  testWidgets('search filters tools and opens a tool page',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(const NetrixApp());
+    await tester.pumpAndSettle();
 
     await tester.enterText(find.byType(TextField).first, '子网');
     await tester.pumpAndSettle();
@@ -37,5 +71,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('运行工具'), findsOneWidget);
     expect(find.text('IPv4 CIDR Calculator'), findsOneWidget);
+    expect(find.byTooltip('添加收藏'), findsOneWidget);
+
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('最近'));
+    await tester.pumpAndSettle();
+    expect(find.text('IPv4 子网计算'), findsOneWidget);
   });
 }

@@ -1,12 +1,20 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../core/models.dart';
+import '../core/services/tool_state.dart';
 import '../widgets/common.dart';
 
 class ToolPage extends StatefulWidget {
-  const ToolPage({super.key, required this.tool});
+  const ToolPage({
+    super.key,
+    required this.tool,
+    required this.store,
+  });
 
   final ToolDefinition tool;
+  final ToolStateStore store;
 
   @override
   State<ToolPage> createState() => _ToolPageState();
@@ -25,6 +33,13 @@ class _ToolPageState extends State<ToolPage> {
       for (final ToolField field in widget.tool.fields)
         field.id: TextEditingController(text: field.initialValue),
     };
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_recordRecent());
+    });
+  }
+
+  Future<void> _recordRecent() async {
+    await widget.store.recordRecent(widget.tool.id);
   }
 
   @override
@@ -49,8 +64,9 @@ class _ToolPageState extends State<ToolPage> {
       });
       if (mounted) setState(() => _result = result);
     } on Object catch (error) {
-      if (mounted)
+      if (mounted) {
         setState(() => _result = ToolResult.failure(widget.tool.title, error));
+      }
     } finally {
       if (mounted) setState(() => _running = false);
     }
@@ -63,11 +79,27 @@ class _ToolPageState extends State<ToolPage> {
       appBar: AppBar(
         title: Text(widget.tool.title),
         actions: <Widget>[
+          ValueListenableBuilder<Set<String>>(
+            valueListenable: widget.store.favorites,
+            builder:
+                (BuildContext context, Set<String> favoriteIds, Widget? child) {
+              final bool isFavorite = favoriteIds.contains(widget.tool.id);
+              return IconButton(
+                tooltip: isFavorite ? '取消收藏' : '添加收藏',
+                onPressed: () =>
+                    unawaited(widget.store.toggleFavorite(widget.tool.id)),
+                icon: Icon(isFavorite ? Icons.star : Icons.star_border),
+              );
+            },
+          ),
           Padding(
             padding: const EdgeInsets.only(right: 18),
             child: Center(
-                child: Text(widget.tool.titleEn,
-                    style: theme.textTheme.labelMedium)),
+              child: Text(
+                widget.tool.titleEn,
+                style: theme.textTheme.labelMedium,
+              ),
+            ),
           ),
         ],
       ),
@@ -92,8 +124,9 @@ class _ToolPageState extends State<ToolPage> {
                           for (final ToolField field
                               in widget.tool.fields) ...<Widget>[
                             _FieldEditor(
-                                field: field,
-                                controller: _controllers[field.id]!),
+                              field: field,
+                              controller: _controllers[field.id]!,
+                            ),
                             const SizedBox(height: 14),
                           ],
                           Align(
@@ -104,7 +137,8 @@ class _ToolPageState extends State<ToolPage> {
                                   ? const SizedBox.square(
                                       dimension: 18,
                                       child: CircularProgressIndicator(
-                                          strokeWidth: 2))
+                                          strokeWidth: 2),
+                                    )
                                   : const Icon(Icons.play_arrow_outlined),
                               label: Text(_running ? '运行中' : '运行工具'),
                             ),
