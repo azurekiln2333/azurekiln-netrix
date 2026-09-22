@@ -82,9 +82,9 @@ class ToolStateStore {
   Future<_ToolStateSnapshot> _readSnapshot() async {
     if (_storageFile == null) return _ToolStateSnapshot.empty;
     try {
-      if (!await _storageFile!.exists()) return _ToolStateSnapshot.empty;
+      if (!await _storageFile.exists()) return _ToolStateSnapshot.empty;
 
-      final Object? decoded = jsonDecode(await _storageFile!.readAsString());
+      final Object? decoded = jsonDecode(await _storageFile.readAsString());
       if (decoded is! Map) return _ToolStateSnapshot.empty;
       final Map<Object?, Object?> values = Map<Object?, Object?>.from(decoded);
       return _ToolStateSnapshot(
@@ -103,8 +103,8 @@ class ToolStateStore {
       'favorites': favoriteIds,
       'recent': recent.value,
     });
-    await _storageFile!.parent.create(recursive: true);
-    await _storageFile!.writeAsString(contents, flush: true);
+    await _storageFile.parent.create(recursive: true);
+    await _storageFile.writeAsString(contents, flush: true);
   }
 
   static Set<String> _decodeFavorites(Object? raw) {
