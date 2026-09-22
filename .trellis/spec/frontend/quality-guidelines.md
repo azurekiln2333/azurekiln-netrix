@@ -21,7 +21,7 @@
 
 - Every tool has a unique stable id, category, fields, and runner in
   `kTools`.
-- The current registry contains 31 tools; update the registry test whenever a
+- The current registry contains 51 tools; update the registry test whenever a
   tool is intentionally added or removed.
 - Runner input is a string map keyed by `ToolField.id`; required fields are
   rejected before the runner is called.
@@ -60,6 +60,8 @@
 - Registry tests assert 31 unique ids and request-header parsing behavior.
 - Widget tests assert Material 3 home rendering, search filtering, scrolling to
   a filtered card, and navigation into a tool page.
+- Widget tests assert bottom navigation, compact row height, favorite toggles,
+  and recent-history navigation.
 - Run `flutter analyze` and `flutter test` before each implementation commit.
 
 ## Wrong vs Correct
