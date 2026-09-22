@@ -2,23 +2,45 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 
 /// The persisted ids used by the toolbox shell.
 class ToolStateStore {
   static const int maxRecent = 12;
+  static const String defaultThemeMode = 'system';
+  static const String defaultCardDensity = 'standard';
+  static const MethodChannel _ohosStateChannel = MethodChannel('netrix/state');
+  static final bool _isOhos = Platform.operatingSystem == 'ohos';
 
   ToolStateStore({File? storageFile, Directory? storageDirectory})
-      : _storageFile = storageFile == null && _isFlutterTest
+      : _usesOhosStorage =
+            storageFile == null && storageDirectory == null && _isOhos,
+        _storageFile = storageFile == null &&
+                (_isFlutterTest ||
+                    (storageDirectory == null && _isOhos))
             ? null
-            : storageFile ?? _defaultStorageFile(storageDirectory);
+            : storageFile ?? _defaultStorageFile(storageDirectory),
+        _fallbackStorageFile =
+            storageFile == null &&
+                    storageDirectory == null &&
+                    !_isFlutterTest &&
+                    !_isOhos
+                ? _localFallbackFile()
+                : null;
 
   static const bool _isFlutterTest = bool.fromEnvironment('FLUTTER_TEST');
 
+  final bool _usesOhosStorage;
   final File? _storageFile;
+  final File? _fallbackStorageFile;
   final ValueNotifier<Set<String>> favorites =
       ValueNotifier<Set<String>>(Set<String>.unmodifiable(<String>{}));
   final ValueNotifier<List<String>> recent =
       ValueNotifier<List<String>>(List<String>.unmodifiable(<String>[]));
+  final ValueNotifier<String> themeMode =
+      ValueNotifier<String>(defaultThemeMode);
+  final ValueNotifier<String> cardDensity =
+      ValueNotifier<String>(defaultCardDensity);
 
   Future<void> _pending = Future<void>.value();
 
@@ -28,6 +50,8 @@ class ToolStateStore {
       final _ToolStateSnapshot snapshot = await _readSnapshot();
       favorites.value = snapshot.favorites;
       recent.value = snapshot.recent;
+      themeMode.value = snapshot.themeMode;
+      cardDensity.value = snapshot.cardDensity;
     });
   }
 
@@ -62,9 +86,29 @@ class ToolStateStore {
     return _enqueue(_writeSnapshot);
   }
 
+  /// Persists the selected theme mode when it is a supported value.
+  Future<void> setThemeMode(String value) {
+    if (!<String>{'system', 'light', 'dark'}.contains(value)) {
+      return Future<void>.value();
+    }
+    themeMode.value = value;
+    return _enqueue(_writeSnapshot);
+  }
+
+  /// Persists the selected card density when it is a supported value.
+  Future<void> setCardDensity(String value) {
+    if (!<String>{'standard', 'compact'}.contains(value)) {
+      return Future<void>.value();
+    }
+    cardDensity.value = value;
+    return _enqueue(_writeSnapshot);
+  }
+
   void dispose() {
     favorites.dispose();
     recent.dispose();
+    themeMode.dispose();
+    cardDensity.dispose();
   }
 
   Future<void> _enqueue(Future<void> Function() action) {
@@ -80,31 +124,87 @@ class ToolStateStore {
   }
 
   Future<_ToolStateSnapshot> _readSnapshot() async {
-    if (_storageFile == null) return _ToolStateSnapshot.empty;
-    try {
-      if (!await _storageFile.exists()) return _ToolStateSnapshot.empty;
+    final _ToolStateSnapshot? nativeSnapshot = await _readNativeSnapshot();
+    if (nativeSnapshot != null) return nativeSnapshot;
 
-      final Object? decoded = jsonDecode(await _storageFile.readAsString());
-      if (decoded is! Map) return _ToolStateSnapshot.empty;
-      final Map<Object?, Object?> values = Map<Object?, Object?>.from(decoded);
-      return _ToolStateSnapshot(
-        favorites: _decodeFavorites(values['favorites']),
-        recent: _decodeRecent(values['recent']),
-      );
-    } catch (_) {
-      return _ToolStateSnapshot.empty;
+    for (final File file in _storageFiles) {
+      try {
+        if (!await file.exists()) continue;
+
+        final Object? decoded = jsonDecode(await file.readAsString());
+        final _ToolStateSnapshot? snapshot = _decodeSnapshot(decoded);
+        if (snapshot != null) return snapshot;
+      } catch (_) {
+        // Try the fallback file when the platform directory is unavailable.
+      }
     }
+    return _ToolStateSnapshot.empty;
   }
 
   Future<void> _writeSnapshot() async {
-    if (_storageFile == null) return;
     final List<String> favoriteIds = favorites.value.toList()..sort();
     final String contents = jsonEncode(<String, Object>{
       'favorites': favoriteIds,
       'recent': recent.value,
+      'themeMode': themeMode.value,
+      'cardDensity': cardDensity.value,
     });
-    await _storageFile.parent.create(recursive: true);
-    await _storageFile.writeAsString(contents, flush: true);
+
+    if (_usesOhosStorage) {
+      try {
+        await _ohosStateChannel.invokeMethod<void>('writeState', contents);
+        return;
+      } catch (_) {
+        // Keep the in-memory state usable when the native channel is absent.
+      }
+    }
+
+    if (_storageFiles.isEmpty) return;
+    for (final File file in _storageFiles) {
+      try {
+        file.parent.createSync(recursive: true);
+        file.writeAsStringSync(contents, flush: true);
+        return Future<void>.value();
+      } catch (_) {
+        // Try the fallback file before giving up.
+      }
+    }
+    return Future<void>.value();
+  }
+
+  Future<_ToolStateSnapshot?> _readNativeSnapshot() async {
+    if (!_usesOhosStorage) return null;
+    try {
+      final String? contents =
+          await _ohosStateChannel.invokeMethod<String>('readState');
+      if (contents == null || contents.trim().isEmpty) return null;
+      return _decodeSnapshot(jsonDecode(contents));
+    } catch (_) {
+      // Use the empty in-memory state when the native store is unavailable.
+      return null;
+    }
+  }
+
+  static _ToolStateSnapshot? _decodeSnapshot(Object? decoded) {
+    if (decoded is! Map) return null;
+    final Map<Object?, Object?> values = Map<Object?, Object?>.from(decoded);
+    return _ToolStateSnapshot(
+      favorites: _decodeFavorites(values['favorites']),
+      recent: _decodeRecent(values['recent']),
+      themeMode: _decodeThemeMode(values['themeMode']),
+      cardDensity: _decodeCardDensity(values['cardDensity']),
+    );
+  }
+
+  List<File> get _storageFiles {
+    final List<File> files = <File>[];
+    final File? primary = _storageFile;
+    final File? fallback = _fallbackStorageFile;
+    if (primary != null) files.add(primary);
+    if (fallback != null && fallback.path != primary?.path) {
+      files.add(fallback);
+    }
+    return files;
   }
 
   static Set<String> _decodeFavorites(Object? raw) {
@@ -131,16 +231,33 @@ class ToolStateStore {
     return List<String>.unmodifiable(ids);
   }
 
+  static String _decodeThemeMode(Object? raw) {
+    return raw is String && <String>{'system', 'light', 'dark'}.contains(raw)
+        ? raw
+        : defaultThemeMode;
+  }
+
+  static String _decodeCardDensity(Object? raw) {
+    return raw is String && <String>{'standard', 'compact'}.contains(raw)
+        ? raw
+        : defaultCardDensity;
+  }
+
   static String? _normalizeId(String raw) {
     final String id = raw.trim();
     return id.isEmpty ? null : id;
   }
 
   static File _defaultStorageFile(Directory? storageDirectory) {
-    final Directory directory =
-        storageDirectory ?? _defaultStorageDirectory();
+    final Directory directory = storageDirectory ?? _defaultStorageDirectory();
     return File(
       '${directory.path}${Platform.pathSeparator}tool_state.json',
+    );
+  }
+
+  static File _localFallbackFile() {
+    return File(
+      '${Directory.current.path}${Platform.pathSeparator}tool_state.json',
     );
   }
 
@@ -160,8 +277,7 @@ class ToolStateStore {
       );
     }
 
-    final String? home =
-        environment['HOME'] ?? environment['USERPROFILE'];
+    final String? home = environment['HOME'] ?? environment['USERPROFILE'];
     if (home != null && home.trim().isNotEmpty) {
       return Directory(
         '$home${Platform.pathSeparator}.netrix',
@@ -175,13 +291,22 @@ class ToolStateStore {
 }
 
 class _ToolStateSnapshot {
-  const _ToolStateSnapshot({required this.favorites, required this.recent});
+  const _ToolStateSnapshot({
+    required this.favorites,
+    required this.recent,
+    required this.themeMode,
+    required this.cardDensity,
+  });
 
   static const _ToolStateSnapshot empty = _ToolStateSnapshot(
     favorites: <String>{},
     recent: <String>[],
+    themeMode: ToolStateStore.defaultThemeMode,
+    cardDensity: ToolStateStore.defaultCardDensity,
   );
 
   final Set<String> favorites;
   final List<String> recent;
+  final String themeMode;
+  final String cardDensity;
 }
