@@ -9,7 +9,11 @@ if (-not (Test-Path -LiteralPath $nativeProject -PathType Container)) {
 if (Test-Path -LiteralPath $compatibilityPath) {
     $compatibilityItem = Get-Item -LiteralPath $compatibilityPath -Force
     $nativeResolved = (Resolve-Path -LiteralPath $nativeProject).Path
-    $compatibilityResolved = (Resolve-Path -LiteralPath $compatibilityPath).Path
+    $compatibilityTarget = $compatibilityItem.Target
+    if ($compatibilityTarget -is [array]) {
+        $compatibilityTarget = $compatibilityTarget[0]
+    }
+    $compatibilityResolved = (Resolve-Path -LiteralPath $compatibilityTarget).Path
 
     if ($compatibilityItem.LinkType -notin @('Junction', 'SymbolicLink') -or
         $compatibilityResolved -ne $nativeResolved) {
