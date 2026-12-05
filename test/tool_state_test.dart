@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -9,25 +10,40 @@ void main() {
     final Directory directory =
         await Directory.systemTemp.createTemp('netrix-tool-state-');
     addTearDown(() => directory.delete(recursive: true));
-    final File file = File('${directory.path}${Platform.pathSeparator}state.json');
+    final File file =
+        File('${directory.path}${Platform.pathSeparator}state.json');
 
     final ToolStateStore first = ToolStateStore(storageFile: file);
     await first.load();
     await first.toggleFavorite('dns-lookup');
     await first.recordRecent('dns-lookup');
     await first.recordRecent('http-headers');
+    await first.setThemeMode('dark');
+    await first.setCardDensity('compact');
+    await first.setLocalNetworkExpanded(false);
+
+    final Map<String, dynamic> saved =
+        jsonDecode(await file.readAsString()) as Map<String, dynamic>;
+    expect(saved['recent'], <String>['http-headers', 'dns-lookup']);
+    expect(saved['themeMode'], 'dark');
+    expect(saved['cardDensity'], 'compact');
+    expect(saved['localNetworkExpanded'], false);
 
     final ToolStateStore second = ToolStateStore(storageFile: file);
     await second.load();
 
     expect(second.favorites.value, contains('dns-lookup'));
     expect(second.recent.value, <String>['http-headers', 'dns-lookup']);
+    expect(second.themeMode.value, 'dark');
+    expect(second.cardDensity.value, 'compact');
+    expect(second.localNetworkExpanded.value, false);
 
     await second.clearRecent();
     final ToolStateStore third = ToolStateStore(storageFile: file);
     await third.load();
     expect(third.favorites.value, contains('dns-lookup'));
     expect(third.recent.value, isEmpty);
+    expect(third.localNetworkExpanded.value, false);
   });
 
   test('keeps recent ids unique, most-recent-first, and bounded', () async {
@@ -63,7 +79,8 @@ void main() {
     final Directory directory =
         await Directory.systemTemp.createTemp('netrix-tool-state-');
     addTearDown(() => directory.delete(recursive: true));
-    final File file = File('${directory.path}${Platform.pathSeparator}state.json');
+    final File file =
+        File('${directory.path}${Platform.pathSeparator}state.json');
     await file.writeAsString('{malformed');
 
     final ToolStateStore malformed = ToolStateStore(storageFile: file);

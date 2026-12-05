@@ -1,0 +1,37 @@
+name: Set up pinned Flutter
+description: Install and verify the QFLI-pinned Flutter framework revision.
+inputs:
+  mode:
+    description: upstream or ohos
+    required: true
+    default: upstream
+  version:
+    description: Flutter version tag
+    required: true
+  commit:
+    description: Expected 40-character framework commit
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Cache Flutter checkout
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ runner.temp }}/flutter
+        key: flutter-${{ inputs.mode }}-${{ inputs.version }}-${{ inputs.commit }}-${{ runner.os }}-${{ runner.arch }}
+    - name: Install and verify Flutter
+      shell: bash
+      env:
+        FLUTTER_MODE: ${{ inputs.mode }}
+        FLUTTER_VERSION: ${{ inputs.version }}
+        FLUTTER_COMMIT: ${{ inputs.commit }}
+      run: |
+        set -euo pipefail
+        if [ "$RUNNER_OS" = Windows ]; then git config --global core.longpaths true; fi
+        args=("$RUNNER_TEMP/flutter" "$FLUTTER_VERSION" "$FLUTTER_COMMIT")
+        if [ "$FLUTTER_MODE" = ohos ]; then args+=(--ohos); fi
+        bash "$GITHUB_WORKSPACE/tool/ci/setup_flutter.sh" "${args[@]}"
+        echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+        export PATH="$RUNNER_TEMP/flutter/bin:$PATH"
+        flutter --version
+        flutter config --no-analytics

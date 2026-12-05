@@ -26,6 +26,7 @@ routes and launches. Tool inputs and network responses remain ephemeral.
 ToolStateStore({File? storageFile, Directory? storageDirectory});
 ValueNotifier<Set<String>> favorites;
 ValueNotifier<List<String>> recent;
+ValueNotifier<bool> localNetworkExpanded;
 Future<void> load();
 Future<void> toggleFavorite(String toolId);
 Future<void> recordRecent(String toolId);
@@ -35,13 +36,17 @@ void dispose();
 
 ### 3. Contracts
 
-- The persisted JSON object has `favorites: string[]` and `recent: string[]`.
+- The persisted JSON object has `favorites: string[]`, `recent: string[]`,
+  `themeMode: string`, `cardDensity: string`, and
+  `localNetworkExpanded: bool`.
 - Favorite ids are normalized, unique, and sorted only for storage.
 - Recent ids are unique, most-recent-first, and capped at 12.
 - Mutations update the in-memory notifier synchronously, then serialize file
   writes through one FIFO future chain.
 - Missing, malformed, or inaccessible files produce an empty/fallback state;
   persistence errors never escape into the widget tree.
+- Missing `localNetworkExpanded` values use the expanded default for backwards
+  compatibility with older state files.
 
 ### 4. Validation & Error Matrix
 
