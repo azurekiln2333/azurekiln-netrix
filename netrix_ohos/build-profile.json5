@@ -7,6 +7,9 @@
         "compatibleSdkVersion": "5.1.0(18)",
         "targetSdkVersion": "26.0.0",
         "runtimeOS": "HarmonyOS",
+        "output": {
+          "artifactName": "ohos-default-unsigned"
+        },
       }
     ],
     "buildModeSet": [
