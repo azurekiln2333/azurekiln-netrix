@@ -9,6 +9,7 @@ class ToolStateStore {
   static const int maxRecent = 12;
   static const String defaultThemeMode = 'system';
   static const String defaultCardDensity = 'standard';
+  static const bool defaultLocalNetworkExpanded = true;
   static const MethodChannel _ohosStateChannel = MethodChannel('netrix/state');
   static final bool _isOhos = Platform.operatingSystem == 'ohos';
 
@@ -16,17 +17,15 @@ class ToolStateStore {
       : _usesOhosStorage =
             storageFile == null && storageDirectory == null && _isOhos,
         _storageFile = storageFile == null &&
-                (_isFlutterTest ||
-                    (storageDirectory == null && _isOhos))
+                (_isFlutterTest || (storageDirectory == null && _isOhos))
             ? null
             : storageFile ?? _defaultStorageFile(storageDirectory),
-        _fallbackStorageFile =
-            storageFile == null &&
-                    storageDirectory == null &&
-                    !_isFlutterTest &&
-                    !_isOhos
-                ? _localFallbackFile()
-                : null;
+        _fallbackStorageFile = storageFile == null &&
+                storageDirectory == null &&
+                !_isFlutterTest &&
+                !_isOhos
+            ? _localFallbackFile()
+            : null;
 
   static const bool _isFlutterTest = bool.fromEnvironment('FLUTTER_TEST');
 
@@ -41,6 +40,8 @@ class ToolStateStore {
       ValueNotifier<String>(defaultThemeMode);
   final ValueNotifier<String> cardDensity =
       ValueNotifier<String>(defaultCardDensity);
+  final ValueNotifier<bool> localNetworkExpanded =
+      ValueNotifier<bool>(defaultLocalNetworkExpanded);
 
   Future<void> _pending = Future<void>.value();
 
@@ -52,6 +53,7 @@ class ToolStateStore {
       recent.value = snapshot.recent;
       themeMode.value = snapshot.themeMode;
       cardDensity.value = snapshot.cardDensity;
+      localNetworkExpanded.value = snapshot.localNetworkExpanded;
     });
   }
 
@@ -104,11 +106,18 @@ class ToolStateStore {
     return _enqueue(_writeSnapshot);
   }
 
+  /// Persists whether the home network summary is expanded.
+  Future<void> setLocalNetworkExpanded(bool value) {
+    localNetworkExpanded.value = value;
+    return _enqueue(_writeSnapshot);
+  }
+
   void dispose() {
     favorites.dispose();
     recent.dispose();
     themeMode.dispose();
     cardDensity.dispose();
+    localNetworkExpanded.dispose();
   }
 
   Future<void> _enqueue(Future<void> Function() action) {
@@ -148,6 +157,7 @@ class ToolStateStore {
       'recent': recent.value,
       'themeMode': themeMode.value,
       'cardDensity': cardDensity.value,
+      'localNetworkExpanded': localNetworkExpanded.value,
     });
 
     if (_usesOhosStorage) {
@@ -193,6 +203,9 @@ class ToolStateStore {
       recent: _decodeRecent(values['recent']),
       themeMode: _decodeThemeMode(values['themeMode']),
       cardDensity: _decodeCardDensity(values['cardDensity']),
+      localNetworkExpanded: _decodeLocalNetworkExpanded(
+        values['localNetworkExpanded'],
+      ),
     );
   }
 
@@ -241,6 +254,10 @@ class ToolStateStore {
     return raw is String && <String>{'standard', 'compact'}.contains(raw)
         ? raw
         : defaultCardDensity;
+  }
+
+  static bool _decodeLocalNetworkExpanded(Object? raw) {
+    return raw is bool ? raw : defaultLocalNetworkExpanded;
   }
 
   static String? _normalizeId(String raw) {
@@ -296,6 +313,7 @@ class _ToolStateSnapshot {
     required this.recent,
     required this.themeMode,
     required this.cardDensity,
+    required this.localNetworkExpanded,
   });
 
   static const _ToolStateSnapshot empty = _ToolStateSnapshot(
@@ -303,10 +321,12 @@ class _ToolStateSnapshot {
     recent: <String>[],
     themeMode: ToolStateStore.defaultThemeMode,
     cardDensity: ToolStateStore.defaultCardDensity,
+    localNetworkExpanded: ToolStateStore.defaultLocalNetworkExpanded,
   );
 
   final Set<String> favorites;
   final List<String> recent;
   final String themeMode;
   final String cardDensity;
+  final bool localNetworkExpanded;
 }

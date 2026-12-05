@@ -9,8 +9,8 @@ String formatJson(String raw) {
   try {
     final Object? decoded = jsonDecode(requireValue(raw, field: 'JSON'));
     return const JsonEncoder.withIndent('  ').convert(decoded);
-  } on FormatException catch (error) {
-    throw ToolException('JSON 格式无效：${error.message}');
+  } on FormatException {
+    throw ToolException('error_invalid_json');
   }
 }
 
@@ -20,9 +20,9 @@ String base64DecodeText(String raw) {
   try {
     return utf8.decode(base64.decode(requireValue(raw, field: 'Base64')));
   } on FormatException {
-    throw ToolException('Base64 内容无效');
+    throw ToolException('error_invalid_base64');
   } on ArgumentError {
-    throw ToolException('Base64 内容无效');
+    throw ToolException('error_invalid_base64');
   }
 }
 
@@ -32,7 +32,7 @@ String urlDecodeText(String raw) {
   try {
     return Uri.decodeComponent(raw);
   } on FormatException {
-    throw ToolException('URL 编码内容无效');
+    throw ToolException('error_invalid_url_encoding');
   }
 }
 
@@ -48,7 +48,7 @@ String hexDecodeText(String raw) {
   final String value =
       requireValue(raw, field: 'Hex').replaceAll(RegExp(r'\s+'), '');
   if (value.length.isOdd || !RegExp(r'^[0-9a-fA-F]+$').hasMatch(value)) {
-    throw ToolException('Hex 内容必须是偶数位十六进制字符');
+    throw ToolException('error_invalid_hex');
   }
   final List<int> bytes = <int>[];
   for (int i = 0; i < value.length; i += 2) {
@@ -57,7 +57,7 @@ String hexDecodeText(String raw) {
   try {
     return utf8.decode(bytes);
   } on FormatException {
-    throw ToolException('Hex 内容不是有效的 UTF-8');
+    throw ToolException('error_invalid_utf8');
   }
 }
 
@@ -74,7 +74,7 @@ String digestText(String raw, String algorithm) {
     case 'sha512':
       digest = sha512.convert(bytes);
     default:
-      throw ToolException('不支持的摘要算法：$algorithm');
+      throw ToolException('error_unsupported_algorithm');
   }
   return digest.toString();
 }
@@ -92,22 +92,21 @@ class JwtDecodeResult {
 
 JwtDecodeResult decodeJwt(String raw) {
   final List<String> parts = requireValue(raw, field: 'JWT').split('.');
-  if (parts.length != 3)
-    throw ToolException('JWT 必须包含 header、payload、signature 三段');
+  if (parts.length != 3) throw ToolException('error_invalid_jwt_parts');
   Object decodePart(String value, String label) {
     try {
       final Uint8List bytes = base64Url.decode(base64Url.normalize(value));
       return jsonDecode(utf8.decode(bytes));
     } on FormatException {
-      throw ToolException('JWT $label 不是有效的 JSON');
+      throw ToolException('error_invalid_jwt_json');
     } on ArgumentError {
-      throw ToolException('JWT $label 编码无效');
+      throw ToolException('error_invalid_jwt_encoding');
     }
   }
 
   final Object headerObject = decodePart(parts[0], 'header');
   if (headerObject is! Map<String, dynamic>) {
-    throw ToolException('JWT header 必须是 JSON 对象');
+    throw ToolException('error_invalid_jwt_header');
   }
   return JwtDecodeResult(
     header: headerObject,

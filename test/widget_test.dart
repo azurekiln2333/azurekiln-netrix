@@ -1,12 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:netrix/core/localization.dart';
 import 'package:netrix/main.dart';
 
 void main() {
+  test('uses the Traditional Chinese catalog for zh-TW', () {
+    const NetrixLocalizations strings = NetrixLocalizations(Locale('zh', 'TW'));
+    expect(strings.settings, '設定');
+    expect(strings.publicIp, '公網 IP');
+  });
+
   testWidgets('renders the Material 3 toolbox and switches destinations',
       (WidgetTester tester) async {
-    await tester.pumpWidget(const NetrixApp());
+    await tester.pumpWidget(
+      const NetrixApp(locale: Locale('zh', 'CN')),
+    );
     await tester.pumpAndSettle();
 
     expect(find.text('网络工具箱'), findsOneWidget);
@@ -17,11 +26,22 @@ void main() {
     expect(find.byType(TextField), findsNothing);
     expect(find.byKey(const ValueKey<String>('home-local-network')),
         findsOneWidget);
-    expect(tester.getSize(find.byType(Card).at(1)).height, 136);
+    final Finder localNetworkCard =
+        find.byKey(const ValueKey<String>('home-local-network'));
+    final double expandedHeight = tester.getSize(localNetworkCard).height;
+    expect(expandedHeight, greaterThan(40));
+
+    await tester.tap(find.text('本机网络').first);
+    await tester.pumpAndSettle();
+    expect(tester.getSize(localNetworkCard).height, lessThan(expandedHeight));
+
+    await tester.tap(find.text('本机网络').first);
+    await tester.pumpAndSettle();
+    expect(tester.getSize(localNetworkCard).height, expandedHeight);
 
     await tester.tap(find.byTooltip('查看全部工具'));
     await tester.pumpAndSettle();
-    expect(find.text('全部工具'), findsWidgets);
+    expect(find.text('全部工具'), findsOneWidget);
     expect(find.text('主机连通性'), findsOneWidget);
     expect(find.byType(TextField), findsOneWidget);
 
@@ -29,15 +49,25 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('还没有收藏工具'), findsOneWidget);
 
-    await tester.tap(find.text('设置'));
+    await tester.tap(find.text('我的'));
+    await tester.pumpAndSettle();
+    expect(find.text('关于 Netrix'), findsNothing);
+    expect(find.text('反馈'), findsNothing);
+    expect(find.text('官网'), findsNothing);
+    await tester.tap(find.text('设置').first);
     await tester.pumpAndSettle();
     expect(find.text('清除最近使用'), findsOneWidget);
     expect(find.text('主题模式'), findsOneWidget);
+    expect(find.text('关于 Netrix'), findsOneWidget);
+    expect(find.text('反馈'), findsOneWidget);
+    expect(find.text('官网'), findsOneWidget);
   });
 
   testWidgets('toggles favorites and renders compact tools as one row',
       (WidgetTester tester) async {
-    await tester.pumpWidget(const NetrixApp());
+    await tester.pumpWidget(
+      const NetrixApp(locale: Locale('zh', 'CN')),
+    );
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('全部').last);
@@ -62,7 +92,9 @@ void main() {
 
   testWidgets('search filters tools and opens a tool page',
       (WidgetTester tester) async {
-    await tester.pumpWidget(const NetrixApp());
+    await tester.pumpWidget(
+      const NetrixApp(locale: Locale('zh', 'CN')),
+    );
     await tester.pumpAndSettle();
 
     await tester.tap(find.text('全部').last);
@@ -83,7 +115,7 @@ void main() {
     expect(find.text('IPv4 CIDR Calculator'), findsOneWidget);
     expect(find.byTooltip('添加收藏'), findsOneWidget);
 
-    await tester.pageBack();
+    await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     await tester.tap(find.text('首页'));
     await tester.pumpAndSettle();

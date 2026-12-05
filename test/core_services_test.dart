@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:netrix/core/models.dart';
 import 'package:netrix/core/services/address_service.dart';
 import 'package:netrix/core/services/advanced_service.dart';
+import 'package:netrix/core/services/network_service.dart';
 import 'package:netrix/core/services/text_service.dart';
 
 void main() {
@@ -105,10 +106,14 @@ void main() {
       expect(name.labels, <String>['api', 'example', 'com']);
       expect(name.isFullyQualified, isTrue);
 
-      final List<QueryParameter> query = parseQueryString('q=netrix&page=1&page=2');
-      expect(query.map((QueryParameter item) => item.value).toList(), <String>['netrix', '1', '2']);
-      expect(buildQueryString('q=network toolbox\npage=1'), 'q=network%20toolbox&page=1');
-      expect(() => parseQueryString('broken=%ZZ'), throwsA(isA<ToolException>()));
+      final List<QueryParameter> query =
+          parseQueryString('q=netrix&page=1&page=2');
+      expect(query.map((QueryParameter item) => item.value).toList(),
+          <String>['netrix', '1', '2']);
+      expect(buildQueryString('q=network toolbox\npage=1'),
+          'q=network%20toolbox&page=1');
+      expect(
+          () => parseQueryString('broken=%ZZ'), throwsA(isA<ToolException>()));
     });
 
     test('parses HTTP metadata and credentials', () {
@@ -146,10 +151,42 @@ void main() {
     });
 
     test('rejects invalid bounded inputs', () {
-      expect(() => inspectDnsName('-invalid.example'), throwsA(isA<ToolException>()));
-      expect(() => prefixFromMask('255.0.255.0'), throwsA(isA<ToolException>()));
+      expect(() => inspectDnsName('-invalid.example'),
+          throwsA(isA<ToolException>()));
+      expect(
+          () => prefixFromMask('255.0.255.0'), throwsA(isA<ToolException>()));
       expect(() => parsePortRange('1-4097'), throwsA(isA<ToolException>()));
-      expect(() => basicAuthHeader('user:name', 'secret'), throwsA(isA<ToolException>()));
+      expect(() => basicAuthHeader('user:name', 'secret'),
+          throwsA(isA<ToolException>()));
+    });
+  });
+
+  group('local network and host scan bounds', () {
+    test('groups interface addresses by IP version', () {
+      const LocalInterfaceInfo info = LocalInterfaceInfo(
+        name: 'lan0',
+        addresses: <String>['192.168.1.10', 'fe80::1', '2001:db8::10'],
+      );
+      expect(info.ipv4Addresses, <String>['192.168.1.10']);
+      expect(info.ipv6Addresses, <String>['fe80::1', '2001:db8::10']);
+    });
+
+    test('rejects public and oversized host scan ranges before probing', () {
+      const NetworkService service = NetworkService();
+      expect(
+        () => service.scanHosts(
+          rawCidr: '8.8.8.0/24',
+          ports: <int>[443],
+        ),
+        throwsA(isA<ToolException>()),
+      );
+      expect(
+        () => service.scanHosts(
+          rawCidr: '192.168.0.0/16',
+          ports: <int>[443],
+        ),
+        throwsA(isA<ToolException>()),
+      );
     });
   });
 }

@@ -47,12 +47,18 @@ class ToolResult {
   final Duration? elapsed;
   final String? error;
 
-  factory ToolResult.failure(String title, Object error, {Duration? elapsed}) {
+  factory ToolResult.failure(
+    String title,
+    Object error, {
+    Duration? elapsed,
+    String? localizedMessage,
+  }) {
     return ToolResult(
       title: title,
       ok: false,
       elapsed: elapsed,
-      error: error is ToolException ? error.message : error.toString(),
+      error: localizedMessage ??
+          (error is ToolException ? error.message : error.toString()),
     );
   }
 }
@@ -89,17 +95,17 @@ typedef ToolRunner = Future<ToolResult> Function(Map<String, String> values);
 
 /// Product category shown on the home screen.
 enum ToolCategory {
-  diagnostics('诊断', Icons.monitor_heart_outlined),
-  address('地址与子网', Icons.lan_outlined),
-  dns('DNS 与域名', Icons.dns_outlined),
-  web('Web 与 API', Icons.api_outlined),
-  security('安全与密码', Icons.shield_outlined),
-  text('文本与编码', Icons.text_fields_outlined),
-  local('本机网络', Icons.router_outlined);
+  diagnostics('diagnostics', Icons.monitor_heart_outlined),
+  address('address', Icons.lan_outlined),
+  dns('dns', Icons.dns_outlined),
+  web('web', Icons.api_outlined),
+  security('security', Icons.shield_outlined),
+  text('text', Icons.text_fields_outlined),
+  local('local', Icons.router_outlined);
 
-  const ToolCategory(this.label, this.icon);
+  const ToolCategory(this.key, this.icon);
 
-  final String label;
+  final String key;
   final IconData icon;
 }
 
@@ -144,14 +150,14 @@ String formatBytes(int bytes) {
 
 String requireValue(String raw, {String field = '输入'}) {
   final String value = raw.trim();
-  if (value.isEmpty) throw ToolException('$field不能为空');
+  if (value.isEmpty) throw ToolException('error_required');
   return value;
 }
 
 String requireHost(String raw, {String field = '主机'}) {
   final String value = requireValue(raw, field: field);
   if (value.contains(RegExp(r'\s'))) {
-    throw ToolException('$field不能包含空格');
+    throw ToolException('error_whitespace');
   }
   return value;
 }
@@ -160,7 +166,7 @@ String hostFromInput(String raw) {
   final String value = requireHost(raw);
   final Uri? uri = value.contains('://') ? Uri.tryParse(value) : null;
   if (uri != null) {
-    if (uri.host.isEmpty) throw ToolException('无法解析 URL：$value');
+    if (uri.host.isEmpty) throw ToolException('error_invalid_url');
     return uri.host;
   }
   final String withoutPath = value.split('/').first;
@@ -179,7 +185,7 @@ int requirePort(String raw, {int fallback = 80}) {
   if (value.isEmpty) return fallback;
   final int? port = int.tryParse(value);
   if (port == null || port < 1 || port > 65535) {
-    throw ToolException('端口必须是 1-65535 之间的整数');
+    throw ToolException('error_port_range');
   }
   return port;
 }
@@ -190,7 +196,7 @@ List<int> parsePortList(String raw, {int limit = 256}) {
     if (chunk.isEmpty) continue;
     if (chunk.contains('-')) {
       final List<String> parts = chunk.split('-');
-      if (parts.length != 2) throw ToolException('无法解析端口段：$chunk');
+      if (parts.length != 2) throw ToolException('error_port_segment');
       final int? start = int.tryParse(parts[0]);
       final int? end = int.tryParse(parts[1]);
       if (start == null ||
@@ -198,21 +204,21 @@ List<int> parsePortList(String raw, {int limit = 256}) {
           start < 1 ||
           end > 65535 ||
           start > end) {
-        throw ToolException('端口段超出范围：$chunk');
+        throw ToolException('error_port_segment_range');
       }
       for (int port = start; port <= end; port++) {
         ports.add(port);
-        if (ports.length > limit) throw ToolException('端口数量不能超过 $limit');
+        if (ports.length > limit) throw ToolException('error_port_limit');
       }
     } else {
       final int? port = int.tryParse(chunk);
       if (port == null || port < 1 || port > 65535) {
-        throw ToolException('无法解析端口：$chunk');
+        throw ToolException('error_port_invalid');
       }
       ports.add(port);
-      if (ports.length > limit) throw ToolException('端口数量不能超过 $limit');
+      if (ports.length > limit) throw ToolException('error_port_limit');
     }
   }
-  if (ports.isEmpty) throw ToolException('没有解析到任何端口');
+  if (ports.isEmpty) throw ToolException('error_no_ports');
   return ports.toList()..sort();
 }

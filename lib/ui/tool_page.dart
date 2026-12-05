@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../core/localization.dart';
 import '../core/models.dart';
 import '../core/services/tool_state.dart';
 import '../widgets/common.dart';
@@ -65,7 +66,14 @@ class _ToolPageState extends State<ToolPage> {
       if (mounted) setState(() => _result = result);
     } on Object catch (error) {
       if (mounted) {
-        setState(() => _result = ToolResult.failure(widget.tool.title, error));
+        final NetrixLocalizations strings = NetrixLocalizations.of(context);
+        setState(
+          () => _result = ToolResult.failure(
+            widget.tool.title,
+            error,
+            localizedMessage: strings.errorMessage(error),
+          ),
+        );
       }
     } finally {
       if (mounted) setState(() => _running = false);
@@ -75,6 +83,7 @@ class _ToolPageState extends State<ToolPage> {
   @override
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
+    final NetrixLocalizations strings = NetrixLocalizations.of(context);
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.tool.title),
@@ -85,7 +94,8 @@ class _ToolPageState extends State<ToolPage> {
                 (BuildContext context, Set<String> favoriteIds, Widget? child) {
               final bool isFavorite = favoriteIds.contains(widget.tool.id);
               return IconButton(
-                tooltip: isFavorite ? '取消收藏' : '添加收藏',
+                tooltip:
+                    isFavorite ? strings.removeFavorite : strings.addFavorite,
                 onPressed: () =>
                     unawaited(widget.store.toggleFavorite(widget.tool.id)),
                 icon: Icon(isFavorite ? Icons.star : Icons.star_border),
@@ -140,7 +150,8 @@ class _ToolPageState extends State<ToolPage> {
                                           strokeWidth: 2),
                                     )
                                   : const Icon(Icons.play_arrow_outlined),
-                              label: Text(_running ? '运行中' : '运行工具'),
+                              label: Text(
+                                  _running ? strings.running : strings.runTool),
                             ),
                           ),
                         ],
@@ -169,6 +180,7 @@ class _FieldEditor extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final NetrixLocalizations strings = NetrixLocalizations.of(context);
     if (field.type == ToolFieldType.select) {
       return DropdownButtonFormField<String>(
         value: controller.text.isEmpty ? field.options.first : controller.text,
@@ -179,8 +191,9 @@ class _FieldEditor extends StatelessWidget {
             .toList(),
         onChanged: (String? value) => controller.text = value ?? '',
         validator: field.required
-            ? (String? value) =>
-                value == null || value.isEmpty ? '请选择${field.label}' : null
+            ? (String? value) => value == null || value.isEmpty
+                ? strings.selectOption(field.label)
+                : null
             : null,
       );
     }
@@ -193,7 +206,7 @@ class _FieldEditor extends StatelessWidget {
       decoration: InputDecoration(labelText: field.label, hintText: field.hint),
       validator: field.required
           ? (String? value) => value == null || value.trim().isEmpty
-              ? '${field.label}不能为空'
+              ? strings.requiredField(field.label)
               : null
           : null,
     );

@@ -9,15 +9,18 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flutter_localizations:
+    sdk: flutter
 
   # 网络能力
   http: ^1.2.2
   dio: ^5.7.0
   web_socket_channel: ^2.4.5
   crypto: ^3.0.6
+  url_launcher: ^6.3.1
 
   # 通用能力
-  intl: ^0.19.0
+  intl: ^0.20.2
 
 dev_dependencies:
   flutter_test:

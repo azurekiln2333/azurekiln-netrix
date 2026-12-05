@@ -9,9 +9,12 @@ import {
 } from '@ohos/flutter_ohos';
 import fs from '@ohos.file.fs';
 import { util } from '@kit.ArkTS';
+import { common, Want } from '@kit.AbilityKit';
+import { BusinessError } from '@kit.BasicServicesKit';
 import { GeneratedPluginRegistrant } from '../plugins/GeneratedPluginRegistrant';
 
 const STATE_CHANNEL = 'netrix/state';
+const PLATFORM_CHANNEL = 'netrix/platform';
 const STATE_FILE = 'tool_state.json';
 const MAX_STATE_BYTES = 256 * 1024;
 
@@ -91,5 +94,29 @@ export default class EntryAbility extends FlutterAbility {
       STATE_CHANNEL,
     );
     stateChannel.setMethodCallHandler(new ToolStateHandler(this.context.filesDir));
+
+    const abilityContext = this.context as common.UIAbilityContext;
+    const platformChannel = new MethodChannel(
+      flutterEngine.getDartExecutor(),
+      PLATFORM_CHANNEL,
+    );
+    platformChannel.setMethodCallHandler({
+      onMethodCall(call: MethodCall, result: MethodResult): void {
+        if (call.method !== 'openUrl') {
+          result.notImplemented();
+          return;
+        }
+        const url = call.argument('url') as string;
+        const want: Want = {
+          action: 'ohos.want.action.viewData',
+          uri: url,
+        };
+        abilityContext.startAbility(want)
+          .then(() => result.success(null))
+          .catch((error: BusinessError) =>
+            result.error(`${error.code}`, `${error.message}`, null),
+          );
+      },
+    });
   }
 }

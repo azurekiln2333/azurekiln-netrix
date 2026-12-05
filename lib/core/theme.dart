@@ -1,9 +1,14 @@
 import 'package:flutter/material.dart';
 
 ThemeData buildNetrixTheme(Brightness brightness) {
+  const Color blue = Color(0xFF0B63CE);
   final ColorScheme scheme = ColorScheme.fromSeed(
-    seedColor: const Color(0xFF1B6B5A),
+    seedColor: blue,
     brightness: brightness,
+  ).copyWith(
+    primary: brightness == Brightness.light ? blue : const Color(0xFF9CC5FF),
+    onPrimary:
+        brightness == Brightness.light ? Colors.white : const Color(0xFF00315F),
   );
   return ThemeData(
     useMaterial3: true,
@@ -41,6 +46,28 @@ ThemeData buildNetrixTheme(Brightness brightness) {
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
         borderSide: BorderSide(color: scheme.primary, width: 2),
+      ),
+    ),
+    navigationBarTheme: NavigationBarThemeData(
+      backgroundColor: scheme.surface,
+      indicatorColor: brightness == Brightness.light
+          ? const Color(0xFFD6E5FF)
+          : const Color(0xFF174A78),
+      iconTheme: WidgetStateProperty.resolveWith<IconThemeData?>(
+        (Set<WidgetState> states) {
+          final bool selected = states.contains(WidgetState.selected);
+          return IconThemeData(
+            color: selected ? scheme.primary : scheme.onSurfaceVariant,
+          );
+        },
+      ),
+      labelTextStyle: WidgetStateProperty.resolveWith<TextStyle?>(
+        (Set<WidgetState> states) {
+          final bool selected = states.contains(WidgetState.selected);
+          return TextStyle(
+            color: selected ? scheme.primary : scheme.onSurfaceVariant,
+          );
+        },
       ),
     ),
     chipTheme: ChipThemeData(

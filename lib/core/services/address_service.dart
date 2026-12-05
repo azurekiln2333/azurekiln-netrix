@@ -9,14 +9,14 @@ class IPv4Address {
 
   factory IPv4Address.parse(String raw) {
     final List<String> parts = raw.trim().split('.');
-    if (parts.length != 4) throw ToolException('IPv4 地址必须包含四段');
+    if (parts.length != 4) throw ToolException('error_ipv4_segments');
     int value = 0;
     for (final String part in parts) {
       if (part.isEmpty || !RegExp(r'^\d{1,3}$').hasMatch(part)) {
-        throw ToolException('无效的 IPv4 地址：$raw');
+        throw ToolException('error_invalid_ipv4');
       }
       final int octet = int.parse(part);
-      if (octet > 255) throw ToolException('IPv4 段超出 0-255：$raw');
+      if (octet > 255) throw ToolException('error_ipv4_octet');
       value = (value << 8) | octet;
     }
     return IPv4Address(value);
@@ -81,11 +81,11 @@ class IpAddressInfo {
 CidrBlock parseCidr(String raw) {
   final String input = requireValue(raw, field: 'CIDR');
   final List<String> parts = input.split('/');
-  if (parts.length != 2) throw ToolException('CIDR 格式应为 192.168.1.0/24');
+  if (parts.length != 2) throw ToolException('error_cidr_format');
   final IPv4Address address = IPv4Address.parse(parts[0]);
   final int? prefix = int.tryParse(parts[1]);
   if (prefix == null || prefix < 0 || prefix > 32) {
-    throw ToolException('IPv4 前缀必须是 0-32');
+    throw ToolException('error_ipv4_prefix');
   }
   final int mask = prefix == 0 ? 0 : (0xffffffff << (32 - prefix)) & 0xffffffff;
   return CidrBlock(network: IPv4Address(address.value & mask), prefix: prefix);
@@ -117,10 +117,10 @@ SubnetInfo calculateSubnet(String raw) {
 List<SubnetInfo> splitSubnet(String raw, int targetPrefix, {int limit = 256}) {
   final CidrBlock parent = parseCidr(raw);
   if (targetPrefix < parent.prefix || targetPrefix > 32) {
-    throw ToolException('新前缀必须在 ${parent.prefix}-32 之间');
+    throw ToolException('error_subnet_prefix_range');
   }
   final int count = 1 << (targetPrefix - parent.prefix);
-  if (count > limit) throw ToolException('拆分结果超过上限 $limit');
+  if (count > limit) throw ToolException('error_subnet_limit');
   final int size = 1 << (32 - targetPrefix);
   return List<SubnetInfo>.generate(
     count,
@@ -131,7 +131,7 @@ List<SubnetInfo> splitSubnet(String raw, int targetPrefix, {int limit = 256}) {
 }
 
 String wildcardMaskForPrefix(int prefix) {
-  if (prefix < 0 || prefix > 32) throw ToolException('前缀必须是 0-32');
+  if (prefix < 0 || prefix > 32) throw ToolException('error_ipv4_prefix');
   final int mask = prefix == 0 ? 0 : (0xffffffff << (32 - prefix)) & 0xffffffff;
   return IPv4Address(~mask & 0xffffffff).dotted;
 }
@@ -139,7 +139,7 @@ String wildcardMaskForPrefix(int prefix) {
 List<String> rangeToCidrs(String startRaw, String endRaw, {int limit = 256}) {
   final int start = IPv4Address.parse(startRaw).value;
   final int end = IPv4Address.parse(endRaw).value;
-  if (start > end) throw ToolException('起始地址不能大于结束地址');
+  if (start > end) throw ToolException('error_range_order');
   final List<String> result = <String>[];
   int current = start;
   while (current <= end) {
@@ -150,7 +150,7 @@ List<String> rangeToCidrs(String startRaw, String endRaw, {int limit = 256}) {
       prefix++;
     }
     result.add('${IPv4Address(current).dotted}/$prefix');
-    if (result.length > limit) throw ToolException('CIDR 结果超过上限 $limit');
+    if (result.length > limit) throw ToolException('error_cidr_result_limit');
     current += 1 << (32 - prefix);
   }
   return result;
@@ -172,9 +172,10 @@ List<String> aggregateCidrs(String raw, {int limit = 256}) {
       .where((String item) => item.isNotEmpty)
       .map(parseCidr)
       .toList();
-  if (blocks.isEmpty) throw ToolException('没有解析到 CIDR');
-  if (blocks.length > limit) throw ToolException('CIDR 数量不能超过 $limit');
-  blocks.sort((CidrBlock a, CidrBlock b) => a.network.value.compareTo(b.network.value));
+  if (blocks.isEmpty) throw ToolException('error_no_cidr');
+  if (blocks.length > limit) throw ToolException('error_cidr_limit');
+  blocks.sort(
+      (CidrBlock a, CidrBlock b) => a.network.value.compareTo(b.network.value));
   bool changed = true;
   while (changed) {
     changed = false;
@@ -199,21 +200,25 @@ List<String> aggregateCidrs(String raw, {int limit = 256}) {
 
 String ipv4Binary(String raw) {
   final int value = IPv4Address.parse(raw).value;
-  return List<String>.generate(32, (int index) => ((value >> (31 - index)) & 1).toString()).join();
+  return List<String>.generate(
+      32, (int index) => ((value >> (31 - index)) & 1).toString()).join();
 }
 
-String ipv4Hex(String raw) => IPv4Address.parse(raw).value.toRadixString(16).padLeft(8, '0');
+String ipv4Hex(String raw) =>
+    IPv4Address.parse(raw).value.toRadixString(16).padLeft(8, '0');
 
 IpAddressInfo inspectIpAddress(String raw) {
   final String input = requireValue(raw, field: 'IP 地址');
   final InternetAddress? parsed = InternetAddress.tryParse(input);
-  if (parsed == null) throw ToolException('无效的 IPv4/IPv6 地址：$input');
+  if (parsed == null) throw ToolException('error_invalid_ip');
   final List<int> bytes = parsed.rawAddress;
   return IpAddressInfo(
     address: parsed.address,
     type: parsed.type == InternetAddressType.IPv4 ? 'IPv4' : 'IPv6',
     byteCount: bytes.length,
-    bytes: bytes.map((int byte) => byte.toRadixString(16).padLeft(2, '0')).join(':'),
+    bytes: bytes
+        .map((int byte) => byte.toRadixString(16).padLeft(2, '0'))
+        .join(':'),
   );
 }
 
@@ -222,7 +227,8 @@ String normalizeMac(String raw) {
       .replaceAll(RegExp(r'[:.\-\s]'), '')
       .toLowerCase();
   if (value.length != 12 || !RegExp(r'^[0-9a-f]{12}$').hasMatch(value)) {
-    throw ToolException('MAC 地址必须包含 12 个十六进制字符');
+    throw ToolException('error_mac_format');
   }
-  return List<String>.generate(6, (int index) => value.substring(index * 2, index * 2 + 2)).join(':');
+  return List<String>.generate(
+      6, (int index) => value.substring(index * 2, index * 2 + 2)).join(':');
 }

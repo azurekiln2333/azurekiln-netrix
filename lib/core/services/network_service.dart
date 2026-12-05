@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:web_socket_channel/web_socket_channel.dart';
 
 import '../models.dart';
+import 'address_service.dart';
 
 class TcpProbe {
   const TcpProbe(
@@ -24,6 +25,20 @@ class PortProbe {
   const PortProbe(
       {required this.port, required this.open, required this.elapsed});
 
+  final int port;
+  final bool open;
+  final Duration elapsed;
+}
+
+class HostProbe {
+  const HostProbe({
+    required this.host,
+    required this.port,
+    required this.open,
+    required this.elapsed,
+  });
+
+  final String host;
   final int port;
   final bool open;
   final Duration elapsed;
@@ -65,6 +80,14 @@ class LocalInterfaceInfo {
 
   final String name;
   final List<String> addresses;
+
+  List<String> get ipv4Addresses => _addressesOfType(InternetAddressType.IPv4);
+
+  List<String> get ipv6Addresses => _addressesOfType(InternetAddressType.IPv6);
+
+  List<String> _addressesOfType(InternetAddressType type) => addresses
+      .where((String value) => InternetAddress.tryParse(value)?.type == type)
+      .toList();
 }
 
 class DnsResolverResult {
@@ -132,16 +155,16 @@ class NetworkService {
         for (final InternetAddress address in addresses)
           address.address: address,
       };
-      if (unique.isEmpty) throw ToolException('无法解析 $host');
+      if (unique.isEmpty) throw ToolException('error_host_unresolved');
       return unique.values.toList()
         ..sort((InternetAddress a, InternetAddress b) =>
             a.address.compareTo(b.address));
     } on ToolException {
       rethrow;
     } on TimeoutException {
-      throw ToolException('解析 $host 超时');
-    } on SocketException catch (error) {
-      throw ToolException('解析 $host 失败：${error.message}');
+      throw ToolException('error_dns_timeout');
+    } on SocketException {
+      throw ToolException('error_dns_failed');
     }
   }
 
@@ -160,9 +183,9 @@ class NetworkService {
         address: socket.remoteAddress.address,
       );
     } on TimeoutException {
-      throw ToolException('连接 $host:$port 超时');
-    } on SocketException catch (error) {
-      throw ToolException('无法连接 $host:$port：${error.message}');
+      throw ToolException('error_connection_timeout');
+    } on SocketException {
+      throw ToolException('error_connection_failed');
     } finally {
       stopwatch.stop();
       socket?.destroy();
@@ -185,7 +208,7 @@ class NetworkService {
   Future<List<PortProbe>> scanPorts(
       {required String rawHost, required List<int> ports}) async {
     if (ports.isEmpty || ports.length > 256) {
-      throw ToolException('端口数量必须在 1-256 之间');
+      throw ToolException('error_port_scan_limit');
     }
     final List<PortProbe> results = <PortProbe>[];
     for (int offset = 0; offset < ports.length; offset += 12) {
@@ -199,6 +222,66 @@ class NetworkService {
     }
     return results
       ..sort((PortProbe a, PortProbe b) => a.port.compareTo(b.port));
+  }
+
+  Future<List<HostProbe>> scanHosts({
+    required String rawCidr,
+    required List<int> ports,
+  }) async {
+    if (ports.isEmpty || ports.length > 16) {
+      throw ToolException('error_host_port_limit');
+    }
+    final CidrBlock block = parseCidr(rawCidr);
+    if (block.size > 256) {
+      throw ToolException('error_host_limit');
+    }
+    if (!_isPrivateBlock(block)) {
+      throw ToolException('error_private_network_only');
+    }
+
+    final int first =
+        block.prefix >= 31 ? block.network.value : block.network.value + 1;
+    final int last =
+        block.prefix >= 31 ? block.broadcastValue : block.broadcastValue - 1;
+    final List<String> hosts = <String>[
+      for (int value = first; value <= last; value++) IPv4Address(value).dotted,
+    ];
+    final List<HostProbe> results = <HostProbe>[];
+    for (int offset = 0; offset < hosts.length; offset += 12) {
+      final int end = (offset + 12).clamp(0, hosts.length);
+      final List<List<HostProbe>> batch = await Future.wait(
+        hosts.sublist(offset, end).map(
+          (String host) async {
+            final List<HostProbe> hostResults = <HostProbe>[];
+            for (final int port in ports) {
+              final Stopwatch stopwatch = Stopwatch()..start();
+              final PortProbe probe =
+                  await checkPort(rawHost: host, port: port);
+              stopwatch.stop();
+              hostResults.add(
+                HostProbe(
+                  host: host,
+                  port: port,
+                  open: probe.open,
+                  elapsed: stopwatch.elapsed,
+                ),
+              );
+            }
+            return hostResults;
+          },
+        ),
+      );
+      results.addAll(batch.expand((List<HostProbe> item) => item));
+    }
+    return results;
+  }
+
+  bool _isPrivateBlock(CidrBlock block) {
+    final int value = block.network.value;
+    final bool is10 = (value & 0xff000000) == 0x0a000000;
+    final bool is172 = (value & 0xfff00000) == 0xac100000;
+    final bool is192 = (value & 0xffff0000) == 0xc0a80000;
+    return is10 || is172 || is192;
   }
 
   Future<DnsRecordResult> dnsOverHttps(
@@ -215,7 +298,7 @@ class NetworkService {
       'PTR'
     };
     if (!supported.contains(recordType))
-      throw ToolException('不支持的 DNS 记录类型：$type');
+      throw ToolException('error_dns_record_type');
     final Uri uri =
         Uri.https('cloudflare-dns.com', '/dns-query', <String, String>{
       'name': name,
@@ -228,11 +311,15 @@ class NetworkService {
         'accept': 'application/dns-json',
       }).timeout(const Duration(seconds: 8));
       if (response.statusCode != 200) {
-        throw ToolException('DNS 服务返回 HTTP ${response.statusCode}');
+        throw ToolException('error_dns_http');
       }
-      if (response.body.length > 256 * 1024) throw ToolException('DNS 响应过大');
+      if (response.body.length > 256 * 1024) {
+        throw ToolException('error_dns_response_large');
+      }
       final Object? decoded = jsonDecode(response.body);
-      if (decoded is! Map<String, dynamic>) throw ToolException('DNS 响应格式无效');
+      if (decoded is! Map<String, dynamic>) {
+        throw ToolException('error_dns_response_format');
+      }
       final List<String> records = <String>[];
       final Object? answer = decoded['Answer'];
       if (answer is List<Object?>) {
@@ -244,11 +331,11 @@ class NetworkService {
       }
       return DnsRecordResult(name: name, type: recordType, records: records);
     } on TimeoutException {
-      throw ToolException('DNS 查询超时');
+      throw ToolException('error_dns_timeout');
     } on FormatException {
-      throw ToolException('DNS 响应不是有效 JSON');
-    } on SocketException catch (error) {
-      throw ToolException('DNS 查询失败：${error.message}');
+      throw ToolException('error_dns_json');
+    } on SocketException {
+      throw ToolException('error_dns_failed');
     } finally {
       client.close();
     }
@@ -262,18 +349,18 @@ class NetworkService {
               'api.ipify.org', '/', <String, String>{'format': 'json'}))
           .timeout(const Duration(seconds: 8));
       if (response.statusCode != 200)
-        throw ToolException('公网 IP 服务返回 HTTP ${response.statusCode}');
+        throw ToolException('error_public_ip_http');
       final Object? decoded = jsonDecode(response.body);
       if (decoded is! Map<String, dynamic> || decoded['ip'] is! String) {
-        throw ToolException('公网 IP 响应格式无效');
+        throw ToolException('error_public_ip_format');
       }
       return decoded['ip'] as String;
     } on TimeoutException {
-      throw ToolException('公网 IP 查询超时');
+      throw ToolException('error_public_ip_timeout');
     } on FormatException {
-      throw ToolException('公网 IP 响应不是有效 JSON');
-    } on SocketException catch (error) {
-      throw ToolException('公网 IP 查询失败：${error.message}');
+      throw ToolException('error_public_ip_json');
+    } on SocketException {
+      throw ToolException('error_public_ip_failed');
     } finally {
       client.close();
     }
@@ -320,7 +407,8 @@ class NetworkService {
         'name': name,
         'type': type,
       });
-      final http.Response response = await client.get(uri, headers: <String, String>{
+      final http.Response response =
+          await client.get(uri, headers: <String, String>{
         'accept': 'application/dns-json',
       }).timeout(const Duration(seconds: 8));
       if (response.statusCode != 200) {
@@ -331,11 +419,13 @@ class NetworkService {
         );
       }
       if (response.body.length > 256 * 1024) {
-        return DnsResolverResult(resolver: label, records: const <String>[], error: '响应过大');
+        return DnsResolverResult(
+            resolver: label, records: const <String>[], error: '响应过大');
       }
       final Object? decoded = jsonDecode(response.body);
       final List<String> records = <String>[];
-      if (decoded is Map<String, dynamic> && decoded['Answer'] is List<Object?>) {
+      if (decoded is Map<String, dynamic> &&
+          decoded['Answer'] is List<Object?>) {
         for (final Object? item in decoded['Answer'] as List<Object?>) {
           if (item is Map<String, dynamic> && item['data'] is String) {
             records.add(item['data'] as String);
@@ -344,9 +434,11 @@ class NetworkService {
       }
       return DnsResolverResult(resolver: label, records: records);
     } on TimeoutException {
-      return DnsResolverResult(resolver: label, records: const <String>[], error: '查询超时');
+      return DnsResolverResult(
+          resolver: label, records: const <String>[], error: '查询超时');
     } on Object catch (error) {
-      return DnsResolverResult(resolver: label, records: const <String>[], error: error.toString());
+      return DnsResolverResult(
+          resolver: label, records: const <String>[], error: error.toString());
     }
   }
 
@@ -354,16 +446,22 @@ class NetworkService {
     final String target = requireValue(rawTarget, field: 'IP 或域名');
     final InternetAddress? ip = InternetAddress.tryParse(target);
     final String kind = ip == null ? 'domain' : 'ip';
-    final Uri uri = Uri.https('rdap.org', '/$kind/${Uri.encodeComponent(target)}');
+    final Uri uri =
+        Uri.https('rdap.org', '/$kind/${Uri.encodeComponent(target)}');
     final http.Client client = http.Client();
     try {
-      final http.Response response = await client.get(uri).timeout(const Duration(seconds: 12));
+      final http.Response response =
+          await client.get(uri).timeout(const Duration(seconds: 12));
       if (response.statusCode < 200 || response.statusCode >= 300) {
-        throw ToolException('RDAP 服务返回 HTTP ${response.statusCode}');
+        throw ToolException('error_rdap_http');
       }
-      if (response.body.length > 512 * 1024) throw ToolException('RDAP 响应过大');
+      if (response.body.length > 512 * 1024) {
+        throw ToolException('error_rdap_response_large');
+      }
       final Object? decoded = jsonDecode(response.body);
-      if (decoded is! Map<String, dynamic>) throw ToolException('RDAP 响应格式无效');
+      if (decoded is! Map<String, dynamic>) {
+        throw ToolException('error_rdap_response_format');
+      }
       final List<String> status = decoded['status'] is List<Object?>
           ? (decoded['status'] as List<Object?>).whereType<String>().toList()
           : <String>[];
@@ -371,7 +469,8 @@ class NetworkService {
       if (decoded['events'] is List<Object?>) {
         for (final Object? item in decoded['events'] as List<Object?>) {
           if (item is Map<String, dynamic>) {
-            events.add('${item['eventAction'] ?? 'event'}: ${item['eventDate'] ?? '-'}');
+            events.add(
+                '${item['eventAction'] ?? 'event'}: ${item['eventDate'] ?? '-'}');
           }
         }
       }
@@ -385,17 +484,18 @@ class NetworkService {
         body: const JsonEncoder.withIndent('  ').convert(decoded),
       );
     } on TimeoutException {
-      throw ToolException('RDAP 查询超时');
+      throw ToolException('error_rdap_timeout');
     } on FormatException {
-      throw ToolException('RDAP 响应不是有效 JSON');
-    } on SocketException catch (error) {
-      throw ToolException('RDAP 查询失败：${error.message}');
+      throw ToolException('error_rdap_json');
+    } on SocketException {
+      throw ToolException('error_rdap_failed');
     } finally {
       client.close();
     }
   }
 
-  Future<TlsInfo> inspectTls({required String rawHost, required int port}) async {
+  Future<TlsInfo> inspectTls(
+      {required String rawHost, required int port}) async {
     final String host = hostFromInput(rawHost);
     SecureSocket? socket;
     try {
@@ -406,7 +506,7 @@ class NetworkService {
         onBadCertificate: (_) => true,
       );
       final X509Certificate? certificate = socket.peerCertificate;
-      if (certificate == null) throw ToolException('服务器没有返回 TLS 证书');
+      if (certificate == null) throw ToolException('error_tls_certificate');
       return TlsInfo(
         host: host,
         port: port,
@@ -417,9 +517,9 @@ class NetworkService {
         derLength: certificate.der.length,
       );
     } on TimeoutException {
-      throw ToolException('TLS 连接超时');
-    } on SocketException catch (error) {
-      throw ToolException('TLS 连接失败：${error.message}');
+      throw ToolException('error_tls_timeout');
+    } on SocketException {
+      throw ToolException('error_tls_failed');
     } finally {
       await socket?.close();
     }
@@ -439,8 +539,8 @@ class NetworkService {
                     .toList(),
               ))
           .toList();
-    } on SocketException catch (error) {
-      throw ToolException('读取本机网卡失败：${error.message}');
+    } on SocketException {
+      throw ToolException('error_local_interfaces');
     }
   }
 
@@ -452,7 +552,7 @@ class NetworkService {
   }) async {
     final Uri? uri = Uri.tryParse(requireValue(rawUrl, field: 'URL'));
     if (uri == null || !<String>{'http', 'https'}.contains(uri.scheme)) {
-      throw ToolException('URL 必须以 http:// 或 https:// 开头');
+      throw ToolException('error_http_url');
     }
     final String normalizedMethod = method.toUpperCase();
     const Set<String> methods = <String>{
@@ -464,9 +564,9 @@ class NetworkService {
       'HEAD'
     };
     if (!methods.contains(normalizedMethod))
-      throw ToolException('不支持的 HTTP 方法：$method');
+      throw ToolException('error_http_method');
     final Map<String, String> headers = parseHeaders(rawHeaders);
-    if (body.length > 1024 * 1024) throw ToolException('请求体不能超过 1 MB');
+    if (body.length > 1024 * 1024) throw ToolException('error_http_body');
     final http.Client client = http.Client();
     final Stopwatch stopwatch = Stopwatch()..start();
     try {
@@ -501,9 +601,9 @@ class NetworkService {
         truncated: truncated,
       );
     } on TimeoutException {
-      throw ToolException('HTTP 请求超时');
-    } on SocketException catch (error) {
-      throw ToolException('HTTP 请求失败：${error.message}');
+      throw ToolException('error_http_timeout');
+    } on SocketException {
+      throw ToolException('error_http_failed');
     } finally {
       stopwatch.stop();
       client.close();
@@ -514,7 +614,7 @@ class NetworkService {
       {required String rawUrl, String message = ''}) async {
     final Uri? uri = Uri.tryParse(requireValue(rawUrl, field: 'WebSocket URL'));
     if (uri == null || !<String>{'ws', 'wss'}.contains(uri.scheme)) {
-      throw ToolException('WebSocket URL 必须以 ws:// 或 wss:// 开头');
+      throw ToolException('error_websocket_url');
     }
     WebSocketChannel? channel;
     try {
@@ -526,9 +626,9 @@ class NetworkService {
           await connected.stream.first.timeout(const Duration(seconds: 8));
       return response?.toString() ?? '(空消息)';
     } on TimeoutException {
-      throw ToolException('WebSocket 连接或等待响应超时');
-    } on Object catch (error) {
-      throw ToolException('WebSocket 连接失败：$error');
+      throw ToolException('error_websocket_timeout');
+    } on Object {
+      throw ToolException('error_websocket_failed');
     } finally {
       await channel?.sink.close();
     }
@@ -541,10 +641,12 @@ Map<String, String> parseHeaders(String raw) {
     final String value = line.trim();
     if (value.isEmpty) continue;
     final int separator = value.indexOf(':');
-    if (separator <= 0) throw ToolException('请求头格式应为 Name: Value');
+    if (separator <= 0) throw ToolException('error_header_format');
     final String name = value.substring(0, separator).trim();
     final String content = value.substring(separator + 1).trim();
-    if (name.isEmpty || content.isEmpty) throw ToolException('请求头名称和值不能为空');
+    if (name.isEmpty || content.isEmpty) {
+      throw ToolException('error_header_required');
+    }
     headers[name] = content;
   }
   return headers;
