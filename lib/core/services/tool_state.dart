@@ -174,7 +174,7 @@ class ToolStateStore {
       try {
         file.parent.createSync(recursive: true);
         file.writeAsStringSync(contents, flush: true);
-        return Future<void>.value();
+        return;
       } catch (_) {
         // Try the fallback file before giving up.
       }
