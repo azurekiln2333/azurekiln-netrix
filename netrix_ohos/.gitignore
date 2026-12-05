@@ -18,3 +18,14 @@
 **/libs/**/libapp.so
 **/libs/**/libflutter.so
 **/libs/**/libvmservice_snapshot.so
+
+# Local signing material: keys, certificates, release profiles and the
+# machine-specific signing block live outside version control. Production
+# signing runs in the private central signing service.
+*.p12
+*.cer
+*.p7b
+*.jks
+*.keystore
+build-profile.local.json5
+signing/
