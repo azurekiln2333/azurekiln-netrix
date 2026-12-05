@@ -20,8 +20,6 @@ migrate_working_dir/
 
 # Local agent and developer tooling
 /.agent/
-/.agents/
-/.claude/
 /.codebuddy/
 /.cursor/
 /.dsh/
@@ -66,3 +64,27 @@ app.*.map.json
 /main.txt
 /models.txt
 /node-output.txt
+/tool_state.json
+
+# Project-local agent runtime state; keep checked-in platform instructions/config
+/.claude/settings.local.json
+/.codex/settings.local.toml
+/.pi/settings.local.json
+/.pi/sessions/
+/.pi/session/
+/.pi/state/
+/.pi/logs/
+**/__pycache__/
+
+# Local credentials and signing material
+**/.env
+**/.env.*
+!**/.env.example
+**/credentials.json
+**/secrets.json
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
+**/*.jks
+**/*.keystore
