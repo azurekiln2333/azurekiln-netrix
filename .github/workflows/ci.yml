@@ -201,11 +201,11 @@ jobs:
           done
           if [ "$flutter_status" -ne 0 ]; then
             mapfile -t unsigned_apps < <(find netrix_ohos/build build/ohos ohos/build -type f -name '*-unsigned.app' -print 2>/dev/null | sort -u)
-            if [ "${#unsigned_apps[@]}" -ne 1 ] || [ "$(basename "${unsigned_apps[0]}")" != "ohos-default-unsigned-unsigned.app" ]; then
+            if [ "${#unsigned_apps[@]}" -ne 1 ] || [ "$(basename "${unsigned_apps[0]}")" != "netrix_ohos-default-unsigned.app" ]; then
               echo "Flutter OHOS build failed with exit code $flutter_status; no validated known output mismatch was found." >&2
               exit "$flutter_status"
             fi
-            echo "Flutter returned $flutter_status after producing the known double-suffixed unsigned APP; package validation is required before recovery."
+            echo "Flutter returned $flutter_status after producing the known project-prefixed unsigned APP; package validation is required before recovery."
           fi
           python3 tool/ci/package_ohos.py --output-dir "$RUNNER_TEMP/ohos-artifacts"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
