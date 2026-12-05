@@ -181,7 +181,25 @@ jobs:
           ln -s netrix_ohos ohos
           flutter config --enable-ohos
           flutter pub get
-          flutter build app --release --target-platform ohos-arm64 --no-pub --no-codesign
+          set +e
+          flutter build app --release --target-platform ohos-arm64 --no-pub --no-codesign 2>&1 | tee "$RUNNER_TEMP/flutter-ohos-build.log"
+          flutter_status=${PIPESTATUS[0]}
+          set -e
+          echo "Flutter OHOS build exit code: $flutter_status"
+          echo "OHOS build outputs (.app/.hap):"
+          find netrix_ohos/build build/ohos ohos/build -type f \
+            \( -name '*.app' -o -name '*.hap' \) -print 2>/dev/null || true
+          for metadata in \
+            netrix_ohos/build-profile.json5 \
+            netrix_ohos/entry/build-profile.json5 \
+            netrix_ohos/package.json \
+            netrix_ohos/oh-package.json5; do
+            if [ -f "$metadata" ]; then
+              echo "--- $metadata"
+              cat "$metadata"
+            fi
+          done
+          if [ "$flutter_status" -ne 0 ]; then exit "$flutter_status"; fi
           python3 tool/ci/package_ohos.py --output-dir "$RUNNER_TEMP/ohos-artifacts"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
