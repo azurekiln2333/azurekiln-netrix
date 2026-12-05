@@ -28,6 +28,7 @@ else
   mkdir -p "$(dirname "$target")"
   cloned=0
   for attempt in 1 2 3; do
+    rm -rf "$target"
     if git clone --depth 1 --branch "$version" "$repository" "$target"; then
       cloned=1
       break

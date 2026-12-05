@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "branch": "main",
+  "android": {
+    "workflow": "ci.yml",
+    "artifact": "netrix-android",
+    "files": ["*.apk"],
+    "applicationId": "com.example.netrix"
+  },
+  "ohos": {
+    "workflow": "ci.yml",
+    "artifact": "netrix-ohos",
+    "bundleName": "com.azurekiln.netrix",
+    "hap": ["*.hap"],
+    "app": ["*.app"]
+  }
+}
