@@ -29,6 +29,10 @@
 - Network limits are part of the contract: port scans max at 256 ports with
   batches of 12, HTTP body/request body limits are 256 KB/1 MB, and network
   calls have explicit timeouts.
+- Locale-sensitive UI text must come from the keyed resource catalog; do not
+  branch on a boolean language flag or add new inline translated literals.
+- Private host scans are diagnostic TCP probes only: accept private IPv4 CIDR
+  input, cap hosts at 256, cap ports at 16, and keep concurrency bounded.
 - Address planners cap generated CIDR output at 256 entries. RDAP responses
   are capped at 512 KB. TLS inspection accepts an invalid certificate only to
   read its metadata and must state that it did not establish trust.
