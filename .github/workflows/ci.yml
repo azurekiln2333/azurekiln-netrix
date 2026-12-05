@@ -182,7 +182,7 @@ jobs:
           flutter config --enable-ohos
           flutter pub get
           set +e
-          flutter build app --release --target-platform ohos-arm64 --no-pub --no-codesign 2>&1 | tee "$RUNNER_TEMP/flutter-ohos-build.log"
+          flutter --verbose build app --release --target-platform ohos-arm64 --no-pub --no-codesign 2>&1 | tee "$RUNNER_TEMP/flutter-ohos-build.log"
           flutter_status=${PIPESTATUS[0]}
           set -e
           echo "Flutter OHOS build exit code: $flutter_status"
